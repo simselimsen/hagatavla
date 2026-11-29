@@ -234,6 +234,20 @@ body.dock-skjult #visdock{display:block}
 .pu .bobl{position:absolute;inset:0;margin:auto;width:100%;height:100%;border-radius:50%;background:radial-gradient(circle at 35% 30%,#9fe0ff,#2b8cff);transform:scale(.4);transition-property:transform;transition-timing-function:ease-in-out}
 .pu .ord{position:relative;font-size:min(9cqh,8cqw);font-weight:700;color:#fff;text-shadow:0 2px 6px rgba(0,0,0,.35);text-align:center}
 
+/* faste tavler */
+.tv{border:1.5px solid #e4e7ee;border-radius:16px;padding:12px 14px;margin-bottom:10px;display:flex;flex-direction:column;gap:10px}
+.tv.aktiv{border-color:var(--accent);background:#fff8f5}
+.tv .topp{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.tv .topp input{flex:1;min-width:160px;font-weight:700;font-size:17px;border:1.5px solid transparent;border-radius:10px;padding:6px 8px;background:#f5f6fa}
+.tv .topp input:focus{border-color:#2b8cff;background:#fff}
+.tv .merke{font-size:13px;font-weight:700;color:#fff;background:var(--accent);border-radius:999px;padding:2px 10px}
+.tv .dager{display:flex;gap:4px;flex-wrap:wrap;align-items:center;font-size:14px;color:#5b6478}
+.tv .dager button{width:40px;height:40px;border-radius:50%;border:1.5px solid #d8dce5;background:#fff;font-weight:700;cursor:pointer}
+.tv .dager button.on{background:#2b8cff;border-color:#2b8cff;color:#fff}
+.tv .opp{display:flex;align-items:center;gap:8px;font-size:15px;cursor:pointer}
+.tv .opp input{width:20px;height:20px;accent-color:var(--accent)}
+.tom-liste{color:#5b6478;background:#f5f6fa;border-radius:14px;padding:14px;margin:0 0 10px}
+.dp .ukedag{font-size:min(5cqh,4.5cqw);font-weight:700;color:var(--accent);padding:0 3cqw}
 /* tegning */
 #tegnlag{position:fixed;inset:0;width:100%;height:100%;z-index:8000;pointer-events:none;touch-action:none}
 body.tegner #tegnlag{pointer-events:auto;cursor:crosshair}
@@ -275,6 +289,7 @@ body.tegner #dock,body.tegner #visdock{display:none!important}
 <nav id="dock" aria-label="Meny">
   <button class="add" data-sheet="leggtil">+ Legg til</button>
   <button data-sheet="bakgrunn">Bakgrunn</button>
+  <button data-sheet="tavler">Tavler</button>
   <button data-sheet="klasse">Klasseliste</button>
   <button id="tegnknapp">Tegn</button>
   <button id="tegnvis" hidden>Skjul tegning</button>
@@ -323,12 +338,36 @@ body.tegner #dock,body.tegner #visdock{display:none!important}
   <div class="row" style="margin-top:10px"><button class="btn pri" id="lagreklasse">Lagre lista</button><span id="antall" style="color:#5b6478;font-size:14px"></span></div>
 </section>
 
+<section class="sheet" id="tavler">
+  <button class="btn sm x" data-lukk>Lukk</button>
+  <h2>Faste tavler</h2>
+  <p style="font-size:14px;color:#5b6478">Lagre oppsett du bruker ofte, for eksempel én tavle for hver ukedag. En fast tavle åpnes hver morgen slik du lagret den. Det som ble tegnet, stemt og skrevet dagen før, er da borte.</p>
+  <div id="tliste"></div>
+  <h3>Lagre tavla slik den ser ut nå</h3>
+  <div class="row"><input class="inp" id="tnavn" placeholder="Navn, f.eks. Mandagstavle" style="flex:1;min-width:200px"><button class="btn pri" id="tny">Lagre som ny tavle</button></div>
+  <h3>Hva åpnes en ny dag?</h3>
+  <p style="font-size:14px;color:#5b6478">Første gang tavla åpnes en ny dag (eller ved midnatt hvis den står på), sjekkes dette i rekkefølge: 1) en tavle som har dagens ukedag krysset av, 2) oppstartstavla, 3) ellers fortsetter tavla der du slapp.</p>
+</section>
+
 <section class="sheet" id="mer">
   <button class="btn sm x" data-lukk>Lukk</button>
   <h2>Mer</h2>
   <h3>Ta med tavla til en annen maskin</h3>
-  <p style="font-size:14px;color:#5b6478">Oppsettet lagres automatisk i nettleseren. Vil du flytte det, lagrer du en oppsettfil og åpner den på den andre maskinen.</p>
+  <p style="font-size:14px;color:#5b6478">Oppsettet lagres automatisk i nettleseren. Vil du flytte det, lagrer du en oppsettfil og åpner den på den andre maskinen. Fila tar med alle de faste tavlene og klasselista.</p>
   <div class="row"><button class="btn pri" id="eksport">Lagre oppsettfil</button><label class="btn">Åpne oppsettfil<input type="file" accept=".json,application/json" id="import" hidden></label></div>
+  <h3>Last ned tavla som egen fil</h3>
+  <p style="font-size:14px;color:#5b6478">Lager én HTML-fil med alt du har satt opp, også de faste tavlene. Fila fungerer uten GitHub og kan ligge i Google Disk.</p>
+  <div class="row"><input class="inp" id="filnavn" placeholder="Filnavn, f.eks. Tavle 3B" style="flex:1;min-width:200px"><button class="btn pri" id="lastned">Last ned som HTML-fil</button></div>
+  <label style="display:flex;gap:8px;align-items:center;font-size:15px;margin-top:8px"><input type="checkbox" id="medklasse" checked> Ta med klasselista</label>
+  <details style="font-size:14px;margin-top:10px"><summary style="cursor:pointer;font-weight:700">Slik bruker du fila på Chromebook med Google Disk</summary>
+  <ol style="padding-left:20px;margin:8px 0">
+   <li>Trykk «Last ned som HTML-fil». I lagringsvinduet velger du <b>Google Disk → Min disk</b> i menyen til venstre, og trykker Lagre.</li>
+   <li>Åpne fila fra <b>Filer</b>-appen: Google Disk → Min disk → dobbeltklikk på fila. Den åpnes i Chrome og virker som vanlig.</li>
+   <li>Ikke åpne fila fra drive.google.com i nettleseren. Der vises bare koden eller en forhåndsvisning, ikke selve tavla.</li>
+   <li>Høyreklikk fila i Filer-appen og slå på <b>Tilgjengelig uten nett</b>, så virker tavla selv om nettet er nede.</li>
+   <li>Lagre tavla som bokmerke i Chrome, eller legg den inn under Chrome-innstillinger → <b>Ved oppstart</b>, så åpnes den hver gang du starter Chromebooken.</li>
+  </ol>
+  <p style="margin:6px 0">Endringer du gjør, huskes på den Chromebooken du bruker. Lagrer du en ny fil med samme navn og overskriver den gamle, får tavla det nye oppsettet neste gang den åpnes. Vil du ha tavla på en annen Chromebook, åpner du samme fil fra Google Disk der.</p></details>
   <h3>Start på nytt</h3>
   <div class="row"><button class="btn" id="tomt">Tøm tavla</button><button class="btn" id="standard">Tilbake til standardoppsett</button></div>
   <h3>Tips</h3>
@@ -348,7 +387,9 @@ const $=(s,r=document)=>r.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const pad=n=>String(n).padStart(2,'0');
-const KEY='klassetavla-v1';
+const KILDE='<!DOCTYPE html>\n'+document.documentElement.outerHTML;
+let INN=null;try{const e=document.getElementById('oppsett');if(e)INN=JSON.parse(e.textContent)}catch(e){}
+const KEY='klassetavla-v1'+(INN&&INN.id?'-'+INN.id:'');
 const board=$('#board');
 const PAL=['#ff6b4a','#2b8cff','#2fbf71','#ffb020','#a066ff','#ff4fa3','#14b8c4','#8a5a2b'];
 const DAGER=['søndag','mandag','tirsdag','onsdag','torsdag','fredag','lørdag'];
@@ -515,16 +556,20 @@ funfact:{navn:'Dagens funfact',bes:'Ny «visste du at» hver dag',w:.3,h:.26,
   const ro=new ResizeObserver(()=>fit(f,72));ro.observe(f);vis();
   return{tick(){if(new Date().toDateString()!=dag){dag=new Date().toDateString();i=dagIAar(new Date())%FAKTA.length;vis()}},destroy(){ro.disconnect()}}}},
 
-dagsplan:{navn:'Dagsplan',bes:'Dagens økter – det som skjer nå lyser opp',w:.3,h:.55,
- data:()=>({plan:'08:30 Morgensamling\n09:00 Norsk\n09:45 Friminutt\n10:00 Matematikk\n11:00 Lunsj\n11:30 Friminutt\n12:00 Naturfag\n13:00 Kunst og håndverk\n14:00 Hjem'}),
- opts:[{k:'plan',l:'Én økt per linje. Start med klokkeslett, f.eks. «10:00 Matematikk» eller «10:00-10:45 Matte».',t:'textarea'}],
+dagsplan:{navn:'Dagsplan',bes:'Dagens økter – egen plan per ukedag hvis du vil',w:.3,h:.55,
+ data:()=>({plan:'08:30 Morgensamling\n09:00 Norsk\n09:45 Friminutt\n10:00 Matematikk\n11:00 Lunsj\n11:30 Friminutt\n12:00 Naturfag\n13:00 Kunst og håndverk\n14:00 Hjem',perDag:false,man:'',tir:'',ons:'',tor:'',fre:''}),
+ opts:[{k:'perDag',l:'Egen plan for hver ukedag (tavla viser dagens plan automatisk)',t:'check'},
+  {k:'plan',l:'Fast plan – brukes hver dag, og de dagene som står tomme nedenfor. Én økt per linje, f.eks. «10:00 Matematikk» eller «10:00-10:45 Matte».',t:'textarea'},
+  {k:'man',l:'Mandag',t:'textarea',h:110},{k:'tir',l:'Tirsdag',t:'textarea',h:110},{k:'ons',l:'Onsdag',t:'textarea',h:110},{k:'tor',l:'Torsdag',t:'textarea',h:110},{k:'fre',l:'Fredag',t:'textarea',h:110}],
  render(b,d){
-  const it=(d.plan||'').split('\n').map(s=>s.trim()).filter(Boolean).map(s=>{const m=s.match(/^(\d{1,2})[:.](\d{2})(?:\s*[-–]\s*(\d{1,2})[:.](\d{2}))?\s*(.*)$/);return m?{k:pad(m[1])+':'+m[2],s:+m[1]*60+ +m[2],e:m[3]?+m[3]*60+ +m[4]:null,a:m[5]}:{k:'',s:null,e:null,a:s}});
-  let sist=-1;
-  const tegn=()=>{const n=new Date(),nm=n.getHours()*60+n.getMinutes();if(nm==sist)return;sist=nm;
+  const KD=['','man','tir','ons','tor','fre',''];
+  let it=[],dag='',sist=-1,egen=false;
+  const les=()=>{const wd=new Date().getDay(),k=KD[wd];egen=!!(d.perDag&&k&&(d[k]||'').trim());const tx=egen?d[k]:d.plan;
+   it=(tx||'').split('\n').map(s=>s.trim()).filter(Boolean).map(s=>{const m=s.match(/^(\d{1,2})[:.](\d{2})(?:\s*[-–]\s*(\d{1,2})[:.](\d{2}))?\s*(.*)$/);return m?{k:pad(m[1])+':'+m[2],s:+m[1]*60+ +m[2],e:m[3]?+m[3]*60+ +m[4]:null,a:m[5]}:{k:'',s:null,e:null,a:s}})};
+  const tegn=()=>{const n=new Date(),nm=n.getHours()*60+n.getMinutes();if(n.toDateString()!=dag){dag=n.toDateString();les();sist=-1}if(nm==sist)return;sist=nm;
    if(!it.length){b.innerHTML='<div class="dp"><div class="tom">Legg inn dagsplanen med tannhjulet oppe til høyre.</div></div>';return}
    let naa=-1;it.forEach((x,i)=>{if(x.s!=null&&x.s<=nm){const nx=it.slice(i+1).find(y=>y.s!=null);const slutt=x.e??(nx?nx.s:x.s+60);if(nm<slutt)naa=i}});
-   b.innerHTML=`<div class="dp" style="--n:${Math.max(it.length,4)}">${it.map((x,i)=>{const ferdig=x.s!=null&&i!=naa&&(x.e??(it.slice(i+1).find(y=>y.s!=null)||{s:1e9}).s)<=nm;return`<div class="it ${i==naa?'naa':ferdig?'ferdig':''}"><span class="k">${x.k}</span><span class="a">${esc(x.a)}</span></div>`}).join('')}</div>`};
+   b.innerHTML=`<div class="dp" style="--n:${Math.max(it.length+(d.perDag?1:0),4)}">${d.perDag?`<div class="ukedag">${stor(DAGER[n.getDay()])}</div>`:''}${it.map((x,i)=>{const ferdig=x.s!=null&&i!=naa&&(x.e??(it.slice(i+1).find(y=>y.s!=null)||{s:1e9}).s)<=nm;return`<div class="it ${i==naa?'naa':ferdig?'ferdig':''}"><span class="k">${x.k}</span><span class="a">${esc(x.a)}</span></div>`}).join('')}</div>`};
   tegn();return{tick:tegn}}},
 
 avstemning:{navn:'Avstemning',bes:'Klikk for å gi stemmer – stolper viser resultatet',w:.3,h:.42,
@@ -658,6 +703,21 @@ if(!S||!Array.isArray(S.widgets))S=standard();
 let lagreT,lagerOk=true;try{localStorage.setItem(KEY+'-test','1');localStorage.removeItem(KEY+'-test')}catch(e){lagerOk=false}
 function save(){if(!lagerOk)return;clearTimeout(lagreT);lagreT=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('Klarte ikke å lagre – bakgrunnsbildet er for stort. Prøv et mindre bilde.')}},300)}
 if(!lagerOk)setTimeout(()=>toast('Denne visningen kan ikke huske endringer. Last ned fila og åpne den i Chrome eller Edge.'),800);
+
+/* faste tavler */
+const TKEY=KEY+'-tavler',idag=()=>new Date().toDateString();
+let T;try{T=JSON.parse(localStorage.getItem(TKEY))}catch(e){}
+if(!T||!Array.isArray(T.liste))T={liste:[],oppstart:null,bilder:{}};
+T.bilder=T.bilder||{};
+if(INN&&INN.arbeid&&Array.isArray(INN.arbeid.widgets)){let k=null;try{k=localStorage.getItem(KEY+'-kilde')}catch(e){}
+ if(k!=String(INN.tid)){S=INN.arbeid;if(INN.tavler&&Array.isArray(INN.tavler.liste)){T=INN.tavler;T.bilder=T.bilder||{}}try{localStorage.setItem(KEY+'-kilde',String(INN.tid))}catch(e){}save();lagreTavler()}}
+function lagreTavler(){if(!lagerOk)return;try{localStorage.setItem(TKEY,JSON.stringify(T))}catch(e){toast('Ikke nok plass. Prøv færre egne bakgrunnsbilder på de faste tavlene.')}}
+const bhash=v=>{let h=0;for(let i=0;i<v.length;i+=61)h=(h*31+v.charCodeAt(i))|0;return 'b'+(h>>>0).toString(36)+v.length.toString(36)};
+function snapshot(){const c=JSON.parse(JSON.stringify(S));['klasse','laast','dato','aktiv'].forEach(k=>delete c[k]);if(c.bg&&c.bg.t=='img'){const k=bhash(c.bg.v);T.bilder[k]=c.bg.v;c.bg={t:'ref',v:k}}return c}
+function ryddBilder(){const i=new Set(T.liste.map(t=>t.s.bg&&t.s.bg.t=='ref'?t.s.bg.v:''));for(const k in T.bilder)if(!i.has(k))delete T.bilder[k]}
+function fraTavle(t){const c=JSON.parse(JSON.stringify(t.s));if(c.bg&&c.bg.t=='ref')c.bg=T.bilder[c.bg.v]?{t:'img',v:T.bilder[c.bg.v]}:{t:'preset',v:'himmel'};c.klasse=S.klasse;c.laast=S.laast;c.aktiv=t.id;c.dato=idag();return c}
+function dagensTavle(){const wd=new Date().getDay();return T.liste.find(t=>(t.dager||[]).includes(wd))||T.liste.find(t=>t.id==T.oppstart)}
+if(S.dato!=idag()){const t=dagensTavle();if(t)S=fraTavle(t);S.dato=idag();save()}
 let zTop=Math.max(0,...S.widgets.map(w=>w.z||0));
 
 /* ---------- montering ---------- */
@@ -678,6 +738,7 @@ function tegnBody(w){const i=inst[w.id];if(!i)return;try{i.api?.destroy?.()}catc
 function unmount(id){const i=inst[id];if(!i)return;try{i.api?.destroy?.()}catch(e){}i.el.remove();delete inst[id]}
 function alle(){Object.keys(inst).forEach(unmount);S.widgets.forEach(mount)}
 setInterval(()=>{for(const i of Object.values(inst))try{i.api?.tick?.()}catch(e){}},250);
+setInterval(()=>{if(S.dato==idag())return;S.dato=idag();const t=dagensTavle();if(t){lastInn(fraTavle(t));toast('Ny dag – «'+t.navn+'» er lastet inn')}else save()},30000);
 
 function dra(e,w,el,modus){e.preventDefault();const B=board.getBoundingClientRect(),sx=e.clientX,sy=e.clientY,o={...w};
  const mv=ev=>{const dx=(ev.clientX-sx)/B.width,dy=(ev.clientY-sy)/B.height;if(modus=='flytt'){w.x=clamp(o.x+dx,-w.w*.7,1-w.w*.3);w.y=clamp(o.y+dy,0,1-36/B.height)}else{w.w=clamp(o.w+dx,140/B.width,1.2);w.h=clamp(o.h+dy,110/B.height,1.2)}plasser(el,w)};
@@ -692,7 +753,7 @@ function innstillinger(w){const i=inst[w.id],def=W[w.type],body=$('.w-body',i.el
  const f=document.createElement('div');f.className='panel';
  f.innerHTML=def.opts.map(o=>{const v=w.data[o.k];if(o.t=='check')return`<label class="ck"><input type="checkbox" name="${o.k}"${v?' checked':''}>${esc(o.l)}</label>`;
   if(o.t=='select')return`<label>${esc(o.l)}<select name="${o.k}">${o.o.map(([a,b])=>`<option value="${esc(a)}"${a==v?' selected':''}>${esc(b)}</option>`).join('')}</select></label>`;
-  if(o.t=='textarea')return`<label>${esc(o.l)}<textarea name="${o.k}">${esc(v)}</textarea></label>`;
+  if(o.t=='textarea')return`<label>${esc(o.l)}<textarea name="${o.k}" style="min-height:${o.h||140}px">${esc(v)}</textarea></label>`;
   return`<label>${esc(o.l)}<input type="${o.t}" name="${o.k}" value="${esc(v)}"></label>`}).join('')+'<div class="row"><button type="button" class="btn pri lagre">Lagre</button><button type="button" class="btn avb">Avbryt</button></div>';
  i.el.querySelector('.w-body').after(f);f.style.top='36px';
  $('.avb',f).onclick=()=>f.remove();
@@ -746,10 +807,22 @@ $('#fs').onclick=()=>{try{document.fullscreenElement?document.exitFullscreen():d
 document.addEventListener('fullscreenchange',()=>{$('#fs').textContent=document.fullscreenElement?'Avslutt fullskjerm':'Fullskjerm'});
 $('#skjul').onclick=()=>{lukk();document.body.classList.add('dock-skjult')};
 $('#visdock').onclick=()=>document.body.classList.remove('dock-skjult');
-$('#eksport').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'}));a.download='klassetavla-oppsett.json';document.body.appendChild(a);a.click();a.remove()};
-$('#import').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{const n=JSON.parse(t);if(!Array.isArray(n.widgets))throw 0;S=n;zTop=Math.max(0,...S.widgets.map(w=>w.z||0));visBg();settLaas();alle();lag.bygg();tegnKnapp();save();lukk();toast('Oppsettet er lastet inn')}).catch(()=>toast('Fila er ikke et gyldig oppsett.'));e.target.value=''};
+function lastInn(n){Object.keys(inst).forEach(unmount);S=n;zTop=Math.max(0,...S.widgets.map(w=>w.z||0));visBg();settLaas();alle();lag.bygg();tegnKnapp();save();visTavler()}
+$('#eksport').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({versjon:2,arbeid:S,tavler:T})],{type:'application/json'}));a.download='klassetavla-oppsett.json';document.body.appendChild(a);a.click();a.remove()};
+$('#import').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{const n=JSON.parse(t),a=n.arbeid||n;if(!Array.isArray(a.widgets))throw 0;if(n.tavler&&Array.isArray(n.tavler.liste)){T=n.tavler;T.bilder=T.bilder||{};lagreTavler()}a.dato=idag();lastInn(a);lukk();toast('Oppsettet er lastet inn')}).catch(()=>toast('Fila er ikke et gyldig oppsett.'));e.target.value=''};
+function lagHtml(medKlasse){const a=JSON.parse(JSON.stringify(S));if(!medKlasse)a.klasse='';
+ const data={versjon:2,id:(INN&&INN.id)||('f'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)),tid:Date.now(),arbeid:a,tavler:T};
+ const json=JSON.stringify(data).replace(/</g,'\\u003c');
+ if(INN&&INN.id){try{localStorage.setItem(KEY+'-kilde',String(data.tid))}catch(e){}}
+ const i=KILDE.indexOf('</head>');let hode=KILDE.slice(0,i);const resten=KILDE.slice(i);
+ const TAG='<scr'+'ipt id="oppsett"',SLUTT='</scr'+'ipt>';const j=hode.indexOf(TAG);if(j>=0){const k=hode.indexOf(SLUTT,j);hode=hode.slice(0,j)+hode.slice(k+SLUTT.length)}
+ return hode.trimEnd()+'\n'+TAG+' type="application/json">'+json+SLUTT+'\n'+resten}
+async function lagreFil(innhold,navn){
+ if(window.showSaveFilePicker){try{const h=await showSaveFilePicker({suggestedName:navn,types:[{description:'Nettside',accept:{'text/html':['.html']}}]});const w=await h.createWritable();await w.write(new Blob([innhold],{type:'text/html'}));await w.close();toast('Tavla er lagret som «'+h.name+'»');return}catch(e){if(e.name=='AbortError')return}}
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([innhold],{type:'text/html'}));a.download=navn;document.body.appendChild(a);a.click();a.remove();toast('Fila ligger i Nedlastinger')}
+$('#lastned').onclick=()=>{let n=($('#filnavn').value.trim()||'Klassetavla').replace(/[\\/:*?"<>|]+/g,'-');if(!/\.html?$/i.test(n))n+='.html';lagreFil(lagHtml($('#medklasse').checked),n)};
 $('#tomt').onclick=()=>sporr('Fjerne alle kortene fra tavla?',()=>{S.widgets=[];alle();save();lukk()});
-$('#standard').onclick=()=>sporr('Gå tilbake til standardoppsettet? Bakgrunn og kort tilbakestilles, men klasselista beholdes.',()=>{const k=S.klasse;S=standard();S.klasse=k;visBg();settLaas();alle();lag.bygg();tegnKnapp();save();lukk()});
+$('#standard').onclick=()=>sporr('Gå tilbake til standardoppsettet? Bakgrunn og kort tilbakestilles, men klasselista beholdes.',()=>{const n=standard();n.klasse=S.klasse;n.dato=idag();lastInn(n);lukk()});
 
 
 /* ---------- tegnelaget over hele tavla ---------- */
@@ -772,6 +845,30 @@ $('#tegnknapp').onclick=()=>tegnmodus(true);
 $('#tegnvis').onclick=()=>{S.tegnSkjult=!S.tegnSkjult;save();tegnKnapp()};
 addEventListener('keydown',e=>{if(e.key=='Escape'&&document.body.classList.contains('tegner'))tegnmodus(false)});
 tegnOppd();
+
+const DB=['S','M','T','O','T','F','L'],DN=['søndag','mandag','tirsdag','onsdag','torsdag','fredag','lørdag'];
+function visTavler(){const el=$('#tliste');if(!el)return;
+ if(!T.liste.length){el.innerHTML='<p class="tom-liste">Du har ingen faste tavler ennå. Sett opp tavla slik du vil ha den, gi den et navn nedenfor og trykk «Lagre som ny tavle».</p>';return}
+ el.innerHTML=T.liste.map(t=>`<div class="tv${S.aktiv==t.id?' aktiv':''}" data-id="${esc(t.id)}">
+  <div class="topp"><input class="nv" value="${esc(t.navn)}" aria-label="Navn på tavla">${S.aktiv==t.id?'<span class="merke">Åpen nå</span>':''}</div>
+  <div class="dager">Åpnes automatisk: ${[1,2,3,4,5,6,0].map(d=>`<button class="dg${(t.dager||[]).includes(d)?' on':''}" data-d="${d}" aria-label="${DN[d]}" title="${stor(DN[d])}">${DB[d]}</button>`).join('')}</div>
+  <label class="opp"><input type="radio" name="oppstart" class="os"${T.oppstart==t.id?' checked':''}> Oppstartstavle (åpnes de dagene ingen annen tavle er valgt)</label>
+  <div class="row"><button class="btn pri sm ap">Åpne</button><button class="btn sm op">Oppdater med tavla slik den er nå</button><button class="btn sm sl">Slett</button></div></div>`).join('')
+  +(T.oppstart?'<p style="margin:0 0 6px"><button class="btn sm" id="ingenopp">Ingen oppstartstavle</button></p>':'')}
+$('#tliste').addEventListener('click',e=>{const x=e.target.closest('button,input[type=radio]');const kort=e.target.closest('.tv');if(!x)return;
+ if(x.id=='ingenopp'){T.oppstart=null;lagreTavler();visTavler();return}
+ if(!kort)return;const t=T.liste.find(v=>v.id==kort.dataset.id);if(!t)return;
+ if(x.classList.contains('dg')){const d=+x.dataset.d;t.dager=t.dager||[];if(t.dager.includes(d))t.dager=t.dager.filter(v=>v!=d);else{T.liste.forEach(v=>v.dager=(v.dager||[]).filter(w=>w!=d));t.dager.push(d)}lagreTavler();visTavler()}
+ else if(x.classList.contains('os')){T.oppstart=t.id;lagreTavler();visTavler()}
+ else if(x.classList.contains('ap')){lastInn(fraTavle(t));lukk();toast('«'+t.navn+'» er åpnet')}
+ else if(x.classList.contains('op'))sporr('Erstatte «'+t.navn+'» med tavla slik den ser ut nå?',()=>{t.s=snapshot();ryddBilder();lagreTavler();S.aktiv=t.id;save();visTavler();toast('«'+t.navn+'» er oppdatert')});
+ else if(x.classList.contains('sl'))sporr('Slette den faste tavla «'+t.navn+'»? Det du ser på skjermen nå blir ikke borte.',()=>{T.liste=T.liste.filter(v=>v!=t);if(T.oppstart==t.id)T.oppstart=null;if(S.aktiv==t.id){delete S.aktiv;save()}ryddBilder();lagreTavler();visTavler()})});
+$('#tliste').addEventListener('change',e=>{if(!e.target.classList.contains('nv'))return;const t=T.liste.find(v=>v.id==e.target.closest('.tv').dataset.id);t.navn=e.target.value.trim()||'Uten navn';lagreTavler()});
+$('#tny').onclick=()=>{const navn=$('#tnavn').value.trim()||('Tavle '+(T.liste.length+1));const t={id:'t'+Date.now().toString(36),navn,dager:[],s:snapshot()};T.liste.push(t);if(!T.oppstart&&T.liste.length==1)T.oppstart=t.id;S.aktiv=t.id;save();lagreTavler();$('#tnavn').value='';visTavler();toast('«'+navn+'» er lagret'+(T.oppstart==t.id?' som oppstartstavle':''))};
+$('#tnavn').onkeydown=e=>{if(e.key=='Enter')$('#tny').click()};
+document.querySelector('#dock [data-sheet="tavler"]').addEventListener('click',visTavler);
+visTavler();
+
 visBg();settLaas();alle();tegnKnapp();
 }
 </script>
