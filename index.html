@@ -1,0 +1,779 @@
+<!DOCTYPE html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Klassetavla</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='4' y='8' width='56' height='40' rx='8' fill='%231d2433'/%3E%3Crect x='10' y='14' width='20' height='14' rx='3' fill='%23ff6b4a'/%3E%3Crect x='34' y='14' width='20' height='28' rx='3' fill='%237fc8ff'/%3E%3Crect x='10' y='32' width='20' height='10' rx='3' fill='%23ffb020'/%3E%3Cpath d='M24 48l-6 10M40 48l6 10' stroke='%231d2433' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
+<meta name="description" content="Interaktiv klassetavle for barneskolen: klokke, kalender, nedtelling, lydmåler, vær, dagsplan, avstemning, elevsvar, trafikklys, terninger og mer.">
+<meta name="theme-color" content="#1d2433">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Andika:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: varm, tydelig og leken – laget for barneskoleklasserom og lesing på avstand
+   IDEA: en magnettavle der lappene kan flyttes, forstørres og byttes
+   PICTURE: selve tavla – bakgrunnsbilde med kort som flyter oppå
+   COLOUR and TYPE: Andika (laget for begynnerlesere), korall aksent, mørk blekk-dokk
+   LAYOUT: fritt plasserte kort i prosent av skjermen, dokk nederst */
+:root{--card:rgba(255,255,255,.9);--card2:#fff;--ink:#1d2433;--muted:#5b6478;--chip:rgba(29,36,51,.08);--line:rgba(29,36,51,.12);--accent:#ff6b4a;--dock:#1d2433;--dim:0;--blur:0px}
+body.kort-mork{--card:rgba(22,26,38,.82);--card2:#1a1f2c;--ink:#f4f6fb;--muted:#b4bccd;--chip:rgba(255,255,255,.12);--line:rgba(255,255,255,.16)}
+body.kort-glass{--card:rgba(255,255,255,.42);--card2:#fff;--muted:#2c3446;--chip:rgba(29,36,51,.12)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden}
+body{font:17px/1.35 Andika,"Segoe UI",system-ui,sans-serif;color:var(--ink);background:#20283a}
+button,input,select,textarea{font:inherit;color:inherit}
+#bg{position:fixed;inset:-20px;background-size:cover;background-position:center;filter:blur(var(--blur));transition:background .4s}
+#dim{position:fixed;inset:0;background:#000;opacity:var(--dim);pointer-events:none}
+#board{position:fixed;inset:0}
+.w{position:absolute;display:flex;flex-direction:column;background:var(--card);border-radius:22px;box-shadow:0 12px 34px rgba(0,0,0,.22),0 1px 0 rgba(255,255,255,.4) inset;overflow:hidden;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);color:var(--ink)}
+.w.naken{background:transparent;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+.w.naken .w-head{background:var(--card);border-radius:22px 22px 0 0}
+.w.flash{animation:flash .5s 6 alternate}
+@keyframes flash{to{box-shadow:0 0 0 10px var(--accent),0 12px 34px rgba(0,0,0,.3)}}
+.w.alarm{box-shadow:0 0 0 8px #e5483b,0 12px 34px rgba(0,0,0,.3)}
+.w-head{flex:none;height:36px;display:flex;align-items:center;gap:2px;padding:0 4px 0 16px;cursor:grab;user-select:none;touch-action:none;font-size:14px;font-weight:700;color:var(--muted)}
+.w-head:active{cursor:grabbing}
+.w-head .t{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ib{width:32px;height:32px;border:0;border-radius:10px;background:transparent;display:grid;place-items:center;cursor:pointer;color:var(--muted)}
+.ib:hover{background:var(--chip);color:var(--ink)}
+.ib svg{width:18px;height:18px}
+.w-body{flex:1;position:relative;container-type:size;overflow:hidden}
+.rs{position:absolute;right:2px;bottom:2px;width:26px;height:26px;cursor:nwse-resize;touch-action:none;z-index:5;opacity:.45}
+.rs::before{content:"";position:absolute;right:6px;bottom:6px;width:12px;height:12px;border-right:3px solid var(--muted);border-bottom:3px solid var(--muted);border-radius:0 0 4px 0}
+body.locked .w-head,body.locked .rs{display:none}
+.panel{position:absolute;inset:0;z-index:6;background:var(--card2);padding:14px 16px;overflow:auto;font-size:15px;display:flex;flex-direction:column;gap:10px}
+.panel label{display:flex;flex-direction:column;gap:4px;font-weight:700;font-size:14px}
+.panel label.ck{flex-direction:row;align-items:center;gap:8px;font-weight:400}
+.panel input:not([type=checkbox]):not([type=range]),.panel select,.panel textarea,.inp{border:1.5px solid var(--line);background:rgba(255,255,255,.6);border-radius:10px;padding:8px 10px;font-size:16px;color:#1d2433}
+body.kort-mork .panel input:not([type=checkbox]):not([type=range]),body.kort-mork .panel select,body.kort-mork .panel textarea,body.kort-mork .inp{background:rgba(255,255,255,.1);color:var(--ink)}
+.panel textarea{min-height:140px;resize:vertical}
+.panel .hint{font-size:13px;color:var(--muted);font-weight:400}
+input[type=checkbox]{width:20px;height:20px;accent-color:var(--accent)}
+input[type=range]{accent-color:var(--accent)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.btn{border:0;border-radius:999px;padding:.35em 1em;min-height:40px;background:var(--chip);cursor:pointer;font-weight:700;white-space:nowrap}
+.btn:hover{filter:brightness(.95)}
+.btn.pri{background:var(--accent);color:#fff}
+.btn.sm{min-height:32px;padding:.2em .8em;font-size:14px}
+:focus-visible{outline:3px solid #2b8cff;outline-offset:2px}
+
+/* dokk */
+#dock{position:fixed;left:50%;bottom:14px;width:max-content;transform:translateX(-50%);display:flex;gap:4px;padding:6px;background:var(--dock);border-radius:999px;box-shadow:0 10px 30px rgba(0,0,0,.35);z-index:9000;color:#fff;transition:transform .3s,opacity .3s;max-width:calc(100vw - 20px);flex-wrap:wrap;justify-content:center}
+#dock button{border:0;background:transparent;color:#fff;border-radius:999px;padding:0 16px;height:44px;cursor:pointer;font-weight:700;font-size:15px;white-space:nowrap}
+#dock button:hover,#dock button.on{background:rgba(255,255,255,.14)}
+#dock button.add{background:var(--accent)}
+body.dock-skjult #dock{transform:translate(-50%,140%);opacity:0;pointer-events:none}
+#visdock{position:fixed;right:14px;bottom:14px;z-index:9000;display:none;border:0;border-radius:999px;height:44px;padding:0 16px;background:var(--dock);color:#fff;font-weight:700;opacity:.35;cursor:pointer}
+#visdock:hover{opacity:1}
+body.dock-skjult #visdock{display:block}
+.sheet{position:fixed;left:50%;bottom:78px;transform:translateX(-50%);width:min(760px,calc(100vw - 24px));max-height:calc(100vh - 110px);overflow:auto;background:#fff;color:#1d2433;border-radius:22px;box-shadow:0 20px 60px rgba(0,0,0,.4);z-index:9001;padding:20px 22px;display:none}
+.sheet.open{display:block}
+.sheet h2{margin:0 0 12px;font-size:22px}
+.sheet h3{margin:18px 0 8px;font-size:16px}
+.sheet p{margin:6px 0}
+.sheet .x{position:absolute;right:12px;top:12px}
+.sheet .inp{background:#f5f6fa;color:#1d2433}
+.addgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px}
+.addgrid button{border:1.5px solid #e4e7ee;background:#fafbfc;border-radius:16px;padding:10px 12px;text-align:left;cursor:pointer;min-height:64px}
+.addgrid button:hover{border-color:var(--accent);background:#fff5f2}
+.addgrid b{display:block;font-size:16px}
+.addgrid span{font-size:13px;color:#5b6478}
+.swatches{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px}
+.swatches button{height:64px;border-radius:14px;border:3px solid transparent;cursor:pointer;display:flex;align-items:flex-end;padding:6px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)}
+.swatches span{background:rgba(29,36,51,.72);color:#fff;font-weight:700;font-size:12px;padding:2px 8px;border-radius:999px}
+.swatches button.on{border-color:var(--accent)}
+.seg{display:inline-flex;background:#eef0f5;border-radius:999px;padding:3px}
+.seg button{border:0;background:transparent;border-radius:999px;padding:6px 14px;cursor:pointer;font-weight:700}
+.seg button.on{background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.15)}
+.sheet a{color:#d2401f}
+#toast{position:fixed;left:50%;top:18px;transform:translate(-50%,-220%);background:var(--dock);color:#fff;padding:10px 12px 10px 18px;border-radius:999px;z-index:9500;display:flex;gap:10px;align-items:center;transition:transform .3s;font-weight:700}
+#toast.vis{transform:translate(-50%,0)}
+#toast button{background:var(--accent);color:#fff;border:0;border-radius:999px;padding:6px 14px;font-weight:700;cursor:pointer}
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9600;display:none;place-items:center}
+#modal.open{display:grid}
+#modal div{background:#fff;color:#1d2433;padding:22px;border-radius:20px;max-width:400px;box-shadow:0 20px 60px rgba(0,0,0,.4)}
+#konfetti{position:fixed;inset:0;pointer-events:none;z-index:9400}
+#drop{position:fixed;inset:0;z-index:9700;background:rgba(255,107,74,.25);border:6px dashed var(--accent);display:none;place-items:center;font-size:32px;font-weight:700;color:#fff;text-shadow:0 2px 8px rgba(0,0,0,.4)}
+#drop.vis{display:grid}
+
+/* ---- elementer ---- */
+.fill{position:absolute;inset:0;padding:6px 14px 14px;display:flex;flex-direction:column}
+.center{align-items:center;justify-content:center;text-align:center}
+.muted{color:var(--muted)}
+/* klokke */
+.klokke{position:absolute;inset:0;padding:4cqmin;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3cqmin}
+.klokke svg{flex:1;min-height:0;width:100%}
+.klokke .dig{font-size:15cqmin;font-weight:700;font-variant-numeric:tabular-nums;line-height:1}
+.klokke.digital .dig{font-size:min(34cqh,19cqw)}
+@container (min-aspect-ratio:3/2){.klokke.begge{flex-direction:row}.klokke.begge svg{height:100%;width:auto;flex:none;aspect-ratio:1}.klokke.begge .dig{font-size:min(24cqh,13cqw)}}
+.klokke .face{fill:var(--card2);stroke:var(--ink);stroke-width:4}
+.klokke text{fill:var(--ink);font-family:Andika,sans-serif;font-weight:700;text-anchor:middle;dominant-baseline:central}
+.klokke .mn{fill:var(--muted);font-weight:400}
+/* kalender */
+.kal{position:absolute;inset:0;padding:3cqmin 6cqmin 5cqmin;display:flex;flex-direction:column;justify-content:center;gap:3cqmin}
+.kal .dag{font-size:min(17cqh,13cqw);font-weight:700;line-height:1;color:var(--accent)}
+.kal .dato{font-size:min(9cqh,7cqw);font-weight:700;line-height:1.1}
+.kal .uke{font-size:min(6cqh,5cqw);color:var(--muted)}
+.kal .grid{display:none}
+@container (min-aspect-ratio:7/5){.kal{flex-direction:row;align-items:center;gap:6cqw}.kal .tekst{flex:1}.kal .dato{font-size:min(9cqh,5.2cqw)}.kal .grid{display:grid;flex:none;width:46cqw;grid-template-columns:repeat(7,1fr);gap:.6cqh;font-size:min(7cqh,3.2cqw);text-align:center}.kal .grid span{padding:.25em 0;border-radius:999px}.kal .grid .h{font-weight:700;color:var(--muted)}.kal .grid .i{background:var(--accent);color:#fff;font-weight:700}.kal .grid .hl{color:var(--muted);opacity:.5}}
+/* nedtelling */
+.ned{position:absolute;inset:0;display:flex;flex-direction:column;padding:2cqmin 4cqmin 4cqmin;gap:2cqmin}
+.ned .ring{flex:1;min-height:0;position:relative;display:grid;place-items:center}
+.ned svg{position:absolute;inset:0;width:100%;height:100%}
+.ned .tid{position:relative;font-size:min(24cqh,20cqw);font-weight:700;font-variant-numeric:tabular-nums;cursor:pointer}
+.ned .tit{position:absolute;bottom:18%;font-size:min(6cqh,5cqw);color:var(--muted)}
+.ned .ctl{flex:none;display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+.ned .ctl .btn{min-height:min(40px,12cqh);font-size:min(15px,4.5cqw)}
+/* dager til */
+.dt .tall{font-size:min(46cqh,40cqw);font-weight:700;line-height:1;color:var(--accent)}
+.dt .tx{font-size:min(10cqh,7cqw);font-weight:700}
+.dt .sm{font-size:min(6cqh,4.5cqw);color:var(--muted)}
+/* desibel */
+.db{position:absolute;inset:0;display:flex;flex-direction:column;padding:2cqmin 5cqmin 4cqmin;gap:2cqmin}
+.db .top{flex:1;min-height:0;display:flex;gap:5cqw;align-items:center;justify-content:center}
+.db .fjes{height:100%;max-width:50%;aspect-ratio:1}
+.db .maaler{height:88%;width:min(14cqw,70px);background:var(--chip);border-radius:999px;position:relative;overflow:hidden}
+.db .niv{position:absolute;left:0;right:0;bottom:0;border-radius:999px;transition:height .12s,background .3s}
+.db .gr{position:absolute;left:-4px;right:-4px;height:3px;background:var(--ink)}
+.db .info{display:flex;flex-direction:column;gap:1cqh;font-weight:700}
+.db .status{font-size:min(10cqh,7cqw);line-height:1.1}
+.db .tall{font-size:min(6cqh,4.5cqw);color:var(--muted)}
+.db .bunn{display:flex;gap:8px;align-items:center;font-size:14px;flex-wrap:wrap;justify-content:center}
+.db .bunn input{flex:1;min-width:80px}
+/* vær */
+.vr{position:absolute;inset:0;padding:2cqmin 5cqmin 4cqmin;display:flex;flex-direction:column;gap:2cqh}
+.vr .naa{flex:1;min-height:0;display:flex;align-items:center;gap:4cqw}
+.vr .naa svg{height:100%;max-height:38cqh;aspect-ratio:1;flex:none}
+.vr .temp{font-size:min(26cqh,18cqw);font-weight:700;line-height:1}
+.vr .bes{font-size:min(7cqh,5.5cqw);font-weight:700}
+.vr .sted{font-size:min(5.5cqh,4.5cqw);color:var(--muted)}
+.vr .klaer{font-size:min(6cqh,4.6cqw);background:var(--chip);border-radius:14px;padding:.4em .7em}
+.vr .dager{display:grid;grid-template-columns:repeat(3,1fr);gap:2cqw;font-size:min(5.5cqh,4.4cqw);text-align:center}
+.vr .dager svg{height:min(12cqh,10cqw);display:block;margin:0 auto}
+@container (max-height:260px){.vr .dager{display:none}}
+/* funfact */
+.ff{position:absolute;inset:0;padding:3cqmin 6cqmin 5cqmin;display:flex;flex-direction:column;gap:2cqh}
+.ff .ov{font-weight:700;color:var(--accent);font-size:min(8cqh,6cqw)}
+.ff .fakta{flex:1;min-height:0;overflow:hidden;font-weight:700;line-height:1.2}
+.ff .row{justify-content:flex-end}
+/* dagsplan */
+.dp{position:absolute;inset:0;padding:1cqh 4cqw 4cqh;display:flex;flex-direction:column;gap:.8cqh}
+.dp .it{flex:1;min-height:0;max-height:20cqh;display:flex;align-items:center;gap:3cqw;padding:0 3cqw;border-radius:14px;font-size:min(calc(62cqh / var(--n)),7cqw);line-height:1.1}
+.dp .it .k{font-variant-numeric:tabular-nums;font-weight:700;color:var(--muted);flex:none;min-width:3.1em}
+.dp .it .a{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dp .it.ferdig{opacity:.45}
+.dp .it.ferdig .a{text-decoration:line-through;text-decoration-thickness:2px}
+.dp .it.naa{background:var(--accent);color:#fff;font-weight:700}
+.dp .it.naa .k{color:#fff}
+.dp .tom{margin:auto;color:var(--muted);text-align:center}
+/* avstemning */
+.av{position:absolute;inset:0;padding:1cqh 4cqw 3cqh;display:flex;flex-direction:column;gap:1.2cqh}
+.av .sp{font-weight:700;font-size:min(8cqh,5.5cqw);line-height:1.15}
+.av .valg{flex:1;min-height:0;display:flex;flex-direction:column;gap:1cqh}
+.av .v{flex:1;min-height:0;max-height:18cqh;display:flex;align-items:center;gap:8px}
+.av .vb{flex:1;height:100%;position:relative;border:0;border-radius:14px;background:var(--chip);cursor:pointer;overflow:hidden;text-align:left;padding:0 .7em;font-size:min(calc(46cqh / var(--n)),5.5cqw);font-weight:700;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.av .vb i{position:absolute;left:0;top:0;bottom:0;opacity:.85;transition:width .3s;border-radius:14px}
+.av .vb span,.av .vb b{position:relative}
+.av .m{width:34px;height:34px;flex:none;border-radius:50%;border:0;background:var(--chip);cursor:pointer;font-weight:700}
+.av .bunn{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:14px}
+.av .bunn .muted{flex:1}
+/* elevsvar */
+.es{position:absolute;inset:0;padding:1cqh 3cqw 3cqh;display:flex;flex-direction:column;gap:1.2cqh}
+.es .sp{font-weight:700;font-size:min(7cqh,5cqw)}
+.es .lapper{flex:1;min-height:0;overflow:auto;display:flex;flex-wrap:wrap;gap:10px;align-content:flex-start;padding:4px}
+.es .lapp{position:relative;color:#1d2433;padding:.6em 1.6em .6em .8em;border-radius:6px 6px 16px 6px;box-shadow:0 4px 10px rgba(0,0,0,.15);font-size:clamp(14px,min(7cqh,4.4cqw),36px);font-weight:700;max-width:100%;overflow-wrap:anywhere}
+.es .lapp button{position:absolute;right:2px;top:2px;border:0;background:transparent;cursor:pointer;opacity:.5;font-size:16px;width:24px;height:24px}
+.es .sky{flex:1;min-height:0;overflow:auto;display:flex;flex-wrap:wrap;gap:.2em .5em;align-items:center;justify-content:center;align-content:center;font-weight:700;line-height:1.05}
+.es .ny{display:flex;gap:6px}
+.es .ny input{flex:1}
+.es .bunn{display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:14px}
+/* trafikklys */
+.tl{position:absolute;inset:0;padding:3cqmin 5cqmin 5cqmin;display:flex;flex-direction:column;align-items:center;gap:3cqmin}
+.tl .hus{flex:1;min-height:0;aspect-ratio:1/2.6;max-width:100%;background:#262b36;border-radius:999px;padding:6%;display:flex;flex-direction:column;justify-content:space-between;box-shadow:inset 0 -6px 0 rgba(0,0,0,.25)}
+.tl .lys{width:100%;aspect-ratio:1;border-radius:50%;border:0;cursor:pointer;background:#3f4553;transition:background .2s,box-shadow .2s}
+.tl .lab{font-size:min(9cqh,7cqw);font-weight:700;text-align:center;line-height:1.1}
+@container (min-aspect-ratio:1/1){.tl{flex-direction:row}.tl .hus{height:100%;flex:none}.tl .lab{flex:1;font-size:min(14cqh,8cqw)}}
+/* terninger */
+.tn{position:absolute;inset:0;padding:2cqmin 4cqmin 4cqmin;display:flex;flex-direction:column;gap:2cqh}
+.tn .rad{flex:1;min-height:0;display:flex;flex-wrap:wrap;gap:4cqmin;align-items:center;justify-content:center;align-content:center}
+.tn .t{--s:min(calc(70cqh / var(--r)),calc(80cqw / var(--c)));width:var(--s);height:var(--s);background:#fff;border-radius:18%;box-shadow:0 6px 0 #d9dce4,0 10px 20px rgba(0,0,0,.18);padding:0;cursor:pointer;border:0;display:block;position:relative}
+.tn .t svg{position:absolute;left:8%;top:8%;width:84%;height:84%}
+.tn .t .f{width:100%;height:100%;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);place-items:center}
+.tn .t i{display:block;width:70%;height:70%;border-radius:50%;background:#1d2433;visibility:hidden}
+.tn .t i.p{visibility:visible}
+.tn .t.rull{animation:rull .12s infinite alternate}
+@keyframes rull{from{transform:rotate(-12deg) translateY(-4%)}to{transform:rotate(12deg) translateY(3%)}}
+.tn .ctl{display:flex;gap:6px;align-items:center;justify-content:center;flex-wrap:wrap}
+.tn .sum{font-weight:700;font-size:min(7cqh,5cqw)}
+/* tekst */
+.tx-el{position:absolute;inset:0;padding:4cqmin 5cqmin;outline:none;overflow:hidden;line-height:1.15;font-weight:700;white-space:pre-wrap;overflow-wrap:anywhere;display:flex;flex-direction:column;justify-content:center}
+.w.naken .tx-el{text-shadow:0 2px 12px rgba(0,0,0,.55)}
+/* navnetrekker */
+.nt .navn{flex:1;min-height:0;display:grid;place-items:center;font-weight:700;font-size:min(22cqh,13cqw);line-height:1.05;text-align:center;overflow:hidden}
+.nt .navn.ferdig{color:var(--accent);animation:pop .4s}
+@keyframes pop{50%{transform:scale(1.12)}}
+.nt .ctl{display:flex;gap:6px;align-items:center;justify-content:center;flex-wrap:wrap;font-size:14px}
+/* grupper */
+.gr .ctl{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:14px}
+.gr .ctl select,.gr .ctl input{padding:4px 6px;border-radius:8px;border:1.5px solid var(--line);background:transparent}
+.gr .ctl input{width:3.6em}
+.gr .gg{flex:1;min-height:0;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(max(120px,22cqw),1fr));gap:8px;margin-top:8px;align-content:start}
+.gr .g{background:var(--chip);border-radius:14px;padding:8px 12px;font-size:clamp(14px,4.2cqh,24px);line-height:1.25;font-weight:700}
+.gr .g b{display:block;color:var(--accent);font-size:13px}
+/* klassepoeng */
+.kp{position:absolute;inset:0;padding:2cqmin 4cqmin 4cqmin;display:flex;gap:4cqw;align-items:center}
+.kp svg{height:100%;flex:none;aspect-ratio:3/4;max-width:55%}
+.kp .info{flex:1;display:flex;flex-direction:column;gap:2cqh}
+.kp .tall{font-size:min(20cqh,13cqw);font-weight:700;line-height:1}
+.kp .bel{font-size:min(7cqh,5cqw);font-weight:700}
+.kp .ctl{display:flex;gap:6px;flex-wrap:wrap}
+.kp .ctl .btn{font-size:min(22px,6cqw);min-width:56px}
+/* pust */
+.pu{position:absolute;inset:0;padding:3cqmin;display:flex;flex-direction:column;align-items:center;gap:2cqh}
+.pu .sirkel{flex:1;min-height:0;aspect-ratio:1;display:grid;place-items:center;position:relative}
+.pu .bobl{position:absolute;inset:0;margin:auto;width:100%;height:100%;border-radius:50%;background:radial-gradient(circle at 35% 30%,#9fe0ff,#2b8cff);transform:scale(.4);transition-property:transform;transition-timing-function:ease-in-out}
+.pu .ord{position:relative;font-size:min(9cqh,8cqw);font-weight:700;color:#fff;text-shadow:0 2px 6px rgba(0,0,0,.35);text-align:center}
+
+/* tegning */
+#tegnlag{position:fixed;inset:0;width:100%;height:100%;z-index:8000;pointer-events:none;touch-action:none}
+body.tegner #tegnlag{pointer-events:auto;cursor:crosshair}
+body.tegnskjult:not(.tegner) #tegnlag{visibility:hidden}
+#tegnbar{position:fixed;left:50%;bottom:14px;width:max-content;transform:translate(-50%,170%);display:flex;align-items:center;gap:4px;padding:6px 8px;background:var(--dock);border-radius:28px;box-shadow:0 10px 30px rgba(0,0,0,.35);z-index:9000;color:#fff;transition:transform .3s;max-width:calc(100vw - 16px);flex-wrap:wrap;justify-content:center;touch-action:none}
+body.tegner #tegnbar{transform:translate(-50%,0)}
+body.tegner #dock,body.tegner #visdock{display:none!important}
+.tb{width:52px;height:52px;border-radius:50%;border:0;background:transparent;color:#fff;display:grid;place-items:center;cursor:pointer;flex:none}
+.tb:hover{background:rgba(255,255,255,.1)}
+.tb.on{background:rgba(255,255,255,.22)}
+.tb svg{width:26px;height:26px}
+.tb .fp{width:30px;height:30px;border-radius:50%;box-shadow:0 0 0 2px rgba(255,255,255,.35)}
+.tb.on .fp{box-shadow:0 0 0 3px #fff;transform:scale(1.1)}
+.tb .dot{background:#fff;border-radius:50%}
+.skille{width:1px;align-self:stretch;background:rgba(255,255,255,.2);margin:6px 4px}
+.tbt{height:52px;padding:0 18px;border:0;border-radius:999px;background:transparent;color:#fff;font-weight:700;font-size:16px;cursor:pointer;flex:none}
+.tbt:hover{background:rgba(255,255,255,.12)}
+.tbt.pri{background:var(--accent)}
+.tf{position:absolute;inset:0;display:flex;flex-direction:column}
+.tf .flate{flex:1;position:relative;min-height:0;margin:0 8px;border-radius:14px;overflow:hidden;background:#fff}
+.tf canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
+.flate.ruter{background:linear-gradient(rgba(43,140,255,.18) 1px,transparent 1px) 0 0/28px 28px,linear-gradient(90deg,rgba(43,140,255,.18) 1px,transparent 1px) 0 0/28px 28px,#fff}
+.flate.linjer{background:linear-gradient(transparent 39px,rgba(43,140,255,.3) 39px,rgba(43,140,255,.3) 41px) 0 0/100% 41px,#fff}
+.flate.prikker{background:radial-gradient(circle,rgba(29,36,51,.3) 1.6px,transparent 2px) 0 0/28px 28px,#fff}
+.flate.kritt{background:radial-gradient(ellipse at 50% 40%,#3b5e4b,#24392e)}
+.flate.svart{background:#15181f}
+.tf .bar{flex:none;display:flex;gap:5px;align-items:center;padding:8px;flex-wrap:wrap;justify-content:center}
+.tf .bar button{width:40px;height:40px;border-radius:50%;border:0;background:var(--chip);cursor:pointer;display:grid;place-items:center;color:var(--ink);flex:none}
+.tf .bar button svg{width:20px;height:20px}
+.tf .bar .on{box-shadow:0 0 0 3px var(--accent)}
+.tf .bar .sk{width:1px;height:28px;background:var(--line);margin:0 3px}
+@media (prefers-reduced-motion:reduce){.tn .t.rull{animation:none}.w.flash{animation:none}}
+</style>
+</head>
+<body>
+<div id="bg"></div><div id="dim"></div>
+<div id="board"></div>
+
+<nav id="dock" aria-label="Meny">
+  <button class="add" data-sheet="leggtil">+ Legg til</button>
+  <button data-sheet="bakgrunn">Bakgrunn</button>
+  <button data-sheet="klasse">Klasseliste</button>
+  <button id="tegnknapp">Tegn</button>
+  <button id="tegnvis" hidden>Skjul tegning</button>
+  <button id="laas">Lås tavla</button>
+  <button id="fs">Fullskjerm</button>
+  <button data-sheet="mer">Mer</button>
+  <button id="skjul">Skjul meny</button>
+</nav>
+<button id="visdock">Meny</button>
+
+<section class="sheet" id="leggtil">
+  <button class="btn sm x" data-lukk>Lukk</button>
+  <h2>Legg til på tavla</h2>
+  <div class="addgrid" id="addgrid"></div>
+</section>
+
+<section class="sheet" id="bakgrunn">
+  <button class="btn sm x" data-lukk>Lukk</button>
+  <h2>Bakgrunn</h2>
+  <div class="swatches" id="swatches"></div>
+  <h3>Eget bilde</h3>
+  <div class="row">
+    <label class="btn pri" style="display:inline-flex;align-items:center">Velg bilde fra maskinen<input type="file" accept="image/*" id="fil" hidden></label>
+    <span style="font-size:14px;color:#5b6478">… eller dra et bilde inn på tavla, eller lim inn med Ctrl+V.</span>
+  </div>
+  <h3>Bilde fra nettet</h3>
+  <div class="row">
+    <input class="inp" id="url" placeholder="Lim inn bildeadresse (https://…)" style="flex:1;min-width:220px">
+    <button class="btn pri" id="brukurl">Bruk</button>
+  </div>
+  <p style="font-size:14px;color:#5b6478">Høyreklikk på et bilde på nettet og velg «Kopier bildeadresse». Gratis bilder: <a href="https://unsplash.com" target="_blank" rel="noopener">Unsplash</a>, <a href="https://pixabay.com/no/" target="_blank" rel="noopener">Pixabay</a>, <a href="https://www.pexels.com/nb-no/" target="_blank" rel="noopener">Pexels</a>. Du kan også dra et bilde rett fra en annen fane og slippe det her.</p>
+  <h3>Lesbarhet</h3>
+  <div class="row" style="gap:18px">
+    <label style="display:flex;gap:8px;align-items:center">Mørkere <input type="range" id="dimr" min="0" max="0.7" step="0.05"></label>
+    <label style="display:flex;gap:8px;align-items:center">Uskarp <input type="range" id="blurr" min="0" max="16" step="1"></label>
+  </div>
+  <h3>Kortene</h3>
+  <div class="seg" id="kortstil"><button data-v="lys">Lyse</button><button data-v="mork">Mørke</button><button data-v="glass">Gjennomsiktige</button></div>
+</section>
+
+<section class="sheet" id="klasse">
+  <button class="btn sm x" data-lukk>Lukk</button>
+  <h2>Klasseliste</h2>
+  <p style="font-size:14px;color:#5b6478">Ett navn per linje. Brukes av navnetrekkeren og gruppelageren. Lista lagres bare i denne nettleseren på denne maskinen.</p>
+  <textarea class="inp" id="klasseinp" style="width:100%;min-height:240px"></textarea>
+  <div class="row" style="margin-top:10px"><button class="btn pri" id="lagreklasse">Lagre lista</button><span id="antall" style="color:#5b6478;font-size:14px"></span></div>
+</section>
+
+<section class="sheet" id="mer">
+  <button class="btn sm x" data-lukk>Lukk</button>
+  <h2>Mer</h2>
+  <h3>Ta med tavla til en annen maskin</h3>
+  <p style="font-size:14px;color:#5b6478">Oppsettet lagres automatisk i nettleseren. Vil du flytte det, lagrer du en oppsettfil og åpner den på den andre maskinen.</p>
+  <div class="row"><button class="btn pri" id="eksport">Lagre oppsettfil</button><label class="btn">Åpne oppsettfil<input type="file" accept=".json,application/json" id="import" hidden></label></div>
+  <h3>Start på nytt</h3>
+  <div class="row"><button class="btn" id="tomt">Tøm tavla</button><button class="btn" id="standard">Tilbake til standardoppsett</button></div>
+  <h3>Tips</h3>
+  <p style="font-size:14px">Dra i toppen av et kort for å flytte det, og i hjørnet nede til høyre for å endre størrelsen. Tannhjulet åpner innstillingene. «Tegn» lar deg tegne over hele tavla med finger, penn eller mus – flere kan tegne samtidig. «Lås tavla» skjuler håndtakene, så ingenting flyttes ved et uhell når elevene bruker tavla.</p>
+</section>
+
+<canvas id="tegnlag"></canvas>
+<div id="tegnbar" role="toolbar" aria-label="Tegneverktøy"></div>
+<div id="toast"><span></span><button hidden></button></div>
+<div id="modal"><div><p id="mtekst" style="margin:0 0 16px;font-size:18px"></p><div class="row" style="justify-content:flex-end;padding:0;box-shadow:none"><button class="btn" id="mnei">Avbryt</button><button class="btn pri" id="mja">Ja</button></div></div></div>
+<canvas id="konfetti"></canvas>
+<div id="drop">Slipp bildet for å bruke det som bakgrunn</div>
+
+<script>
+{
+const $=(s,r=document)=>r.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const pad=n=>String(n).padStart(2,'0');
+const KEY='klassetavla-v1';
+const board=$('#board');
+const PAL=['#ff6b4a','#2b8cff','#2fbf71','#ffb020','#a066ff','#ff4fa3','#14b8c4','#8a5a2b'];
+const DAGER=['søndag','mandag','tirsdag','onsdag','torsdag','fredag','lørdag'];
+const DK=['søn','man','tir','ons','tor','fre','lør'];
+const MND=['januar','februar','mars','april','mai','juni','juli','august','september','oktober','november','desember'];
+const stor=s=>s.charAt(0).toUpperCase()+s.slice(1);
+const GEAR='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg>';
+const KRYSS='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+
+/* ---------- lyd ---------- */
+let AC;
+function lyd(n=3){try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();AC.resume();for(let i=0;i<n;i++){for(const [f,dt] of [[660,0],[880,.18]]){const o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime+i*.7+dt;o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.35,t+.02);g.gain.exponentialRampToValueAtTime(.001,t+.5);o.connect(g).connect(AC.destination);o.start(t);o.stop(t+.52)}}}catch(e){}}
+
+/* ---------- små hjelpere ---------- */
+function toast(msg,lab,fn){const t=$('#toast');t.querySelector('span').textContent=msg;const b=t.querySelector('button');b.hidden=!lab;b.textContent=lab||'';b.onclick=()=>{fn&&fn();t.classList.remove('vis')};t.classList.add('vis');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('vis'),lab?6000:3200)}
+function sporr(tekst,ok){const m=$('#modal');$('#mtekst').textContent=tekst;m.classList.add('open');$('#mja').onclick=()=>{m.classList.remove('open');ok()};$('#mnei').onclick=()=>m.classList.remove('open')}
+function fit(el,max=220){let lo=10,hi=max;while(hi-lo>1){const m=(lo+hi)>>1;el.style.fontSize=m+'px';(el.scrollHeight<=el.clientHeight+1&&el.scrollWidth<=el.clientWidth+1)?lo=m:hi=m}el.style.fontSize=lo+'px'}
+function stokk(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a}
+function uke(d){const t=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()));const dn=t.getUTCDay()||7;t.setUTCDate(t.getUTCDate()+4-dn);const y0=new Date(Date.UTC(t.getUTCFullYear(),0,1));return Math.ceil(((t-y0)/864e5+1)/7)}
+function dagIAar(d){return Math.floor((new Date(d.getFullYear(),d.getMonth(),d.getDate())-new Date(d.getFullYear(),0,0))/864e5)}
+function klasse(){return (S.klasse||'').split('\n').map(s=>s.trim()).filter(Boolean)}
+function konfetti(){const c=$('#konfetti'),x=c.getContext('2d');c.width=innerWidth;c.height=innerHeight;const p=Array.from({length:180},()=>({x:Math.random()*c.width,y:-20-Math.random()*c.height*.5,vx:(Math.random()-.5)*4,vy:2+Math.random()*4,r:Math.random()*6.3,s:6+Math.random()*8,f:PAL[Math.random()*PAL.length|0]}));let t0=performance.now();(function f(t){x.clearRect(0,0,c.width,c.height);for(const q of p){q.x+=q.vx;q.y+=q.vy;q.vy+=.05;q.r+=.1;x.save();x.translate(q.x,q.y);x.rotate(q.r);x.fillStyle=q.f;x.fillRect(-q.s/2,-q.s/4,q.s,q.s/2);x.restore()}if(t-t0<4000)requestAnimationFrame(f);else x.clearRect(0,0,c.width,c.height)})(t0)}
+
+
+/* ---------- tegnemotor (brukes av tegnelaget og tegneflaten) ---------- */
+const IK={penn:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 20l1-4L16 5l3 3L8 19z"/><path d="M14 7l3 3"/></svg>',
+ marker:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M9 15l8-8 3 3-8 8H9z"/><path d="M9 15l-3 5h5" /><path d="M4 21h16" opacity=".5"/></svg>',
+ visk:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 15l9-9 7 7-7 7H9z"/><path d="M8.5 10.5l7 7"/><path d="M13 20h7"/></svg>',
+ angre:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v6h6"/><path d="M4.6 14A8 8 0 1 0 6.3 6.3L4 9.5"/></svg>',
+ tom:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>'};
+const STR=[3,7,14];
+function lagTegner(cv,hent,verktoy,lagre){
+ const ctx=cv.getContext('2d'),base=document.createElement('canvas'),bctx=base.getContext('2d');let dpr=1;const live={};
+ const strek=(c,s)=>{const W=c.canvas.width,H=c.canvas.height,p=s.p;if(p.length<2)return;c.save();c.lineCap=c.lineJoin='round';c.lineWidth=s.w*dpr;
+  if(s.t=='visk'){c.globalCompositeOperation='destination-out';c.strokeStyle='#000'}else{c.strokeStyle=s.c;if(s.t=='marker')c.globalAlpha=.38}
+  c.beginPath();c.moveTo(p[0]*W,p[1]*H);
+  if(p.length<=4)c.lineTo(p[p.length-2]*W+.1,p[p.length-1]*H+.1);
+  else{for(let i=2;i<p.length-2;i+=2)c.quadraticCurveTo(p[i]*W,p[i+1]*H,(p[i]+p[i+2])/2*W,(p[i+1]+p[i+3])/2*H);c.lineTo(p[p.length-2]*W,p[p.length-1]*H)}
+  c.stroke();c.restore()};
+ const vis=()=>{ctx.clearRect(0,0,cv.width,cv.height);ctx.drawImage(base,0,0);for(const s of Object.values(live))strek(ctx,s)};
+ const bygg=()=>{bctx.clearRect(0,0,base.width,base.height);for(const s of hent())strek(bctx,s);vis()};
+ const storr=()=>{const r=cv.getBoundingClientRect();if(!r.width||!r.height)return;dpr=devicePixelRatio||1;cv.width=base.width=Math.round(r.width*dpr);cv.height=base.height=Math.round(r.height*dpr);bygg()};
+ const pkt=(e,r)=>[+((e.clientX-r.left)/r.width).toFixed(4),+((e.clientY-r.top)/r.height).toFixed(4)];
+ cv.addEventListener('pointerdown',e=>{if(e.pointerType=='mouse'&&e.button!==0)return;e.preventDefault();try{cv.setPointerCapture(e.pointerId)}catch(_){}
+  const v=verktoy();let t=v.t;if(e.pointerType=='pen'&&(e.button==5||e.buttons==32))t='visk';
+  live[e.pointerId]={t,c:v.c,w:t=='visk'?v.w*5:t=='marker'?v.w*3.5:v.w,p:pkt(e,cv.getBoundingClientRect())};vis()});
+ cv.addEventListener('pointermove',e=>{const s=live[e.pointerId];if(!s)return;const r=cv.getBoundingClientRect();
+  for(const ev of (e.getCoalescedEvents?e.getCoalescedEvents():[])
+   .concat(e.getCoalescedEvents&&e.getCoalescedEvents().length?[]:[e])){const [x,y]=pkt(ev,r),n=s.p.length;if(Math.hypot((x-s.p[n-2])*r.width,(y-s.p[n-1])*r.height)>=1.5)s.p.push(x,y)}vis()});
+ const slutt=e=>{const s=live[e.pointerId];if(!s)return;delete live[e.pointerId];hent().push(s);strek(bctx,s);vis();lagre()};
+ cv.addEventListener('pointerup',slutt);cv.addEventListener('pointercancel',slutt);cv.addEventListener('lostpointercapture',slutt);
+ const ro=new ResizeObserver(storr);ro.observe(cv);
+ return{angre(){hent().pop();bygg();lagre()},tom(){hent().length=0;bygg();lagre()},bygg,stopp(){ro.disconnect()}}}
+
+/* ---------- fakta ---------- */
+const FAKTA=["En blekksprut har tre hjerter.","Sjiraffen har like mange nakkevirvler som deg: sju stykker.","På Venus varer et døgn lenger enn et helt år.","Isbjørnen har svart hud under den hvite pelsen.","Bananer er bær, men det er ikke jordbær.","Det finnes flere trær på jorda enn stjerner i Melkeveien.","Sommerfugler smaker med føttene.","Lyset fra sola bruker omtrent åtte minutter hit til jorda.","Sognefjorden er Norges lengste fjord, over 200 kilometer lang.","Galdhøpiggen er Norges høyeste fjell, 2469 meter over havet.","Elefanter kan ikke hoppe.","Haier fantes på jorda før det fantes trær.","En baby har rundt 300 bein i kroppen, mens en voksen har 206. Noen av beina vokser sammen.","Neglene på fingrene vokser raskere enn tåneglene.","Det er helt stille i verdensrommet, fordi lyd trenger luft for å bevege seg.","Månen flytter seg nesten fire centimeter lenger bort fra jorda hvert år.","Kolibrien kan fly baklengs.","Koalaen kan sove opptil 20 timer i døgnet.","Snø er egentlig ikke hvit. Iskrystallene er gjennomsiktige.","Edderkopper er ikke insekter. De har åtte bein, og insekter har seks.","Blåhvalen er det største dyret som noen gang har levd på jorda.","Hvalhaien er verdens største fisk.","Ugler kan snu hodet rundt 270 grader.","Øynene til strutsen er større enn hjernen dens.","Jupiter er så stor at over tusen jordkloder ville fått plass inni.","Saturn er så lett for størrelsen sin at den kunne ha flytt i et kjempestort basseng.","Is flyter fordi vann utvider seg når det fryser.","Et lyn er varmere enn overflaten på sola.","Bier danser for å vise hverandre hvor de finner mat.","En maur kan bære mange ganger sin egen vekt.","Hjernen din bruker omtrent en femdel av all energien i kroppen.","Tyrannosaurus rex levde nærmere vår tid enn Stegosaurus.","Sjøstjerner har ingen hjerne.","Fjellreven skifter pels: hvit om vinteren og brun om sommeren.","Langt nord i Norge kommer ikke sola over horisonten på flere uker midt på vinteren. Det kalles mørketid.","Om sommeren i Nord-Norge går ikke sola ned om natta. Det kalles midnattssol.","Delfiner sover med én halvdel av hjernen om gangen.","Fingeravtrykket ditt er helt unikt. Til og med eneggede tvillinger har ulike fingeravtrykk.","Sola er en stjerne, akkurat som stjernene du ser om natta.","Mars er rød fordi bakken der inneholder mye rust.","Et år på Neptun varer omtrent 165 av våre år.","Hester kan sove stående.","Det snakkes rundt 7000 ulike språk i verden.","Elgen er det største ville landdyret i Norge.","Hjertet ditt slår omtrent 100 000 ganger hvert døgn.","Kua har én mage, men den er delt i fire rom.","Krokodiller kan ikke rekke ut tunga.","Honning kan holde seg i tusenvis av år uten å bli dårlig.","Pingviner kan ikke fly, men de er kjempeflinke til å svømme.","Kenguruungen er bare et par centimeter lang når den blir født.","Sjøhester er en av få dyrearter der det er pappaen som bærer fram ungene.","En snegle har tusenvis av bitte små tenner.","Tunga di er laget av flere muskler som jobber sammen.","Det finnes over 1000 ulike arter av flaggermus.","Vann dekker omtrent sju tideler av jordas overflate.","Månen har ingen egen lys. Den lyser fordi sola skinner på den.","Regnbuen har alltid de samme fargene i samme rekkefølge.","Ekornet planter mange trær. Det gjemmer nøtter og glemmer hvor noen av dem er.","Bjørnen sover gjennom store deler av vinteren i et hi.","Dinosaurene levde på jorda i over 150 millioner år.","Det er ingen vind på månen, så fotsporene til astronautene er der fortsatt."];
+
+/* ---------- vær ---------- */
+const WMO={0:'Klart',1:'Stort sett klart',2:'Delvis skyet',3:'Overskyet',45:'Tåke',48:'Rimtåke',51:'Lett yr',53:'Yr',55:'Kraftig yr',56:'Underkjølt yr',57:'Underkjølt yr',61:'Lett regn',63:'Regn',65:'Kraftig regn',66:'Underkjølt regn',67:'Underkjølt regn',71:'Lett snø',73:'Snø',75:'Mye snø',77:'Snøkorn',80:'Regnbyger',81:'Regnbyger',82:'Kraftige regnbyger',85:'Snøbyger',86:'Kraftige snøbyger',95:'Torden',96:'Torden og hagl',99:'Torden og hagl'};
+function wkat(c){return c<=1?'sol':c==2?'delvis':c==3?'sky':c<50?'taake':(c>=71&&c<=77)||c==85||c==86?'snoe':c>=95?'torden':'regn'}
+const SKY='<path d="M17 50h30a11 11 0 0 0 0-22 15 15 0 0 0-28-4 12 12 0 0 0-2 26z" fill="#eef2f8" stroke="#9aa6bb" stroke-width="2"/>';
+function ikon(c){const k=wkat(c);const sol='<circle cx="32" cy="32" r="12" fill="#ffc531"/>'+Array.from({length:8},(_,i)=>`<line x1="32" y1="9" x2="32" y2="15" stroke="#ffc531" stroke-width="4" stroke-linecap="round" transform="rotate(${i*45} 32 32)"/>`).join('');
+ const s={sol:sol,delvis:`<g transform="translate(-9 -9) scale(.85)">${sol}</g>`+SKY,sky:SKY,taake:SKY+'<path d="M12 56h40M18 61h28" stroke="#9aa6bb" stroke-width="3" stroke-linecap="round"/>',regn:SKY+'<path d="M22 54l-3 7M33 54l-3 7M44 54l-3 7" stroke="#2b8cff" stroke-width="3.5" stroke-linecap="round"/>',snoe:SKY+'<g fill="#7cc4ff"><circle cx="22" cy="57" r="3"/><circle cx="33" cy="60" r="3"/><circle cx="44" cy="57" r="3"/></g>',torden:SKY+'<path d="M34 46l-8 11h7l-4 9 11-13h-7l4-7z" fill="#ffc531"/>'}[k];
+ return `<svg viewBox="0 0 64 68">${s}</svg>`}
+function klaer(t,c){const vaatt=['regn','torden'].includes(wkat(c))||(c>=51&&c<=67),sn=wkat(c)=='snoe';let r=t<=-5?'Ullundertøy, vinterdress, lue og votter':t<=3?(sn?'Vinterdress, lue og votter':'Varm jakke, lue og votter'):t<=10?'Jakke og lue':t<=17?'Genser eller tynn jakke':'T-skjorte'+(wkat(c)=='sol'?' – og solhatt':'');if(vaatt&&t>0)r+=' + regntøy og støvler';return r}
+
+/* ---------- elementdefinisjoner ---------- */
+const W={
+klokke:{navn:'Klokke',bes:'Analog og digital klokke',w:.2,h:.34,
+ data:()=>({vis:'begge',sek:true,minutter:false}),
+ opts:[{k:'vis',l:'Vis',t:'select',o:[['begge','Analog og digital'],['analog','Bare analog'],['digital','Bare digital']]},{k:'sek',l:'Vis sekunder',t:'check'},{k:'minutter',l:'Vis minutttall rundt skiven (fint når elevene lærer klokka)',t:'check'}],
+ render(b,d){
+  const m=d.minutter;let s='';
+  for(let i=0;i<60;i++){const st=i%5==0;s+=`<line x1="100" y1="${m?14:10}" x2="100" y2="${(m?14:10)+(st?11:5)}" stroke="currentColor" stroke-width="${st?4:1.5}" transform="rotate(${i*6} 100 100)"/>`}
+  const rh=m?60:63;for(let i=1;i<=12;i++){const a=i*Math.PI/6;s+=`<text x="${100+rh*Math.sin(a)}" y="${100-rh*Math.cos(a)}" font-size="${m?18:21}">${i}</text>`;if(m){const r2=99,mn=i*5%60;s+=`<text class="mn" x="${100+r2*Math.sin(a)}" y="${100-r2*Math.cos(a)}" font-size="9">${pad(mn)}</text>`}}
+  b.innerHTML=`<div class="klokke ${d.vis}">${d.vis!='digital'?`<svg viewBox="${m?'-10 -10 220 220':'0 0 200 200'}" style="color:var(--ink)"><circle class="face" cx="100" cy="100" r="${m?88:94}"/>${s}<line class="hh" x1="100" y1="112" x2="100" y2="54" stroke="#2b6cdf" stroke-width="9" stroke-linecap="round"/><line class="mm" x1="100" y1="114" x2="100" y2="${m?30:24}" stroke="#e5483b" stroke-width="6" stroke-linecap="round"/>${d.sek?'<line class="ss" x1="100" y1="120" x2="100" y2="26" stroke="var(--muted)" stroke-width="2"/>':''}<circle cx="100" cy="100" r="6" fill="var(--ink)"/></svg>`:''}${d.vis!='analog'?'<div class="dig"></div>':''}</div>`;
+  const hh=$('.hh',b),mm=$('.mm',b),ss=$('.ss',b),dig=$('.dig',b);let sist=-1;
+  const tick=()=>{const n=new Date(),sk=n.getSeconds();if(sk==sist)return;sist=sk;const mi=n.getMinutes()+sk/60,ti=(n.getHours()%12)+mi/60;
+   hh&&hh.setAttribute('transform',`rotate(${ti*30} 100 100)`);mm&&mm.setAttribute('transform',`rotate(${mi*6} 100 100)`);ss&&ss.setAttribute('transform',`rotate(${sk*6} 100 100)`);
+   if(dig)dig.textContent=pad(n.getHours())+':'+pad(n.getMinutes())+(d.sek?':'+pad(sk):'')};
+  tick();return{tick}}},
+
+kalender:{navn:'Kalender',bes:'Ukedag, dato, ukenummer og måned',w:.25,h:.34,
+ data:()=>({}),
+ render(b){let dag='';
+  const tegn=()=>{const n=new Date(),y=n.getFullYear(),m=n.getMonth();dag=n.toDateString();
+   const f=(new Date(y,m,1).getDay()+6)%7,ant=new Date(y,m+1,0).getDate();let g=['M','T','O','T','F','L','S'].map(x=>`<span class="h">${x}</span>`).join('');
+   for(let i=0;i<f;i++)g+='<span></span>';for(let i=1;i<=ant;i++){const wd=(f+i-1)%7;g+=`<span class="${i==n.getDate()?'i':wd>4?'hl':''}">${i}</span>`}
+   const aarstid=['vinter','vinter','vår','vår','vår','sommer','sommer','sommer','høst','høst','høst','vinter'][m];
+   b.innerHTML=`<div class="kal"><div class="tekst"><div class="dag">${stor(DAGER[n.getDay()])}</div><div class="dato">${n.getDate()}. ${MND[m]} ${y}</div><div class="uke">Uke ${uke(n)} · ${stor(aarstid)}</div></div><div class="grid">${g}</div></div>`};
+  tegn();return{tick(){if(new Date().toDateString()!=dag)tegn()}}}},
+
+nedtelling:{navn:'Nedtelling',bes:'Tidtaker med ring og alarm',w:.24,h:.36,
+ data:()=>({min:5,tittel:'',lyd:true}),
+ opts:[{k:'min',l:'Starttid i minutter',t:'number'},{k:'tittel',l:'Tekst under tiden (f.eks. «Rydd pulten»)',t:'text'},{k:'lyd',l:'Spill av lyd når tida er ute',t:'check'}],
+ render(b,d,c){let total=(+d.min||5)*60e3,igjen=total,slutt=0,gaar=false;
+  b.innerHTML=`<div class="ned"><div class="ring"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="none" stroke="var(--chip)" stroke-width="8"/><circle class="arc" cx="50" cy="50" r="44" fill="none" stroke-width="8" stroke-linecap="round" transform="rotate(-90 50 50)" pathLength="100" stroke-dasharray="100 100"/></svg><div class="tid" title="Klikk for å starte eller pause"></div>${d.tittel?`<div class="tit">${esc(d.tittel)}</div>`:''}</div>
+  <div class="ctl"><button class="btn pri go">Start</button><button class="btn nu">Nullstill</button><button class="btn p1">+1 min</button>${[1,2,5,10,15].map(x=>`<button class="btn sm pr" data-m="${x}">${x}</button>`).join('')}</div></div>`;
+  const arc=$('.arc',b),tid=$('.tid',b),go=$('.go',b);
+  const vis=()=>{const ms=gaar?Math.max(0,slutt-Date.now()):igjen,s=Math.ceil(ms/1000);tid.textContent=(s>=3600?Math.floor(s/3600)+':'+pad(Math.floor(s/60)%60):Math.floor(s/60))+':'+pad(s%60);const fr=total?ms/total:0;arc.setAttribute('stroke-dasharray',`${fr*100} 100`);arc.setAttribute('stroke',fr>.25?'#2fbf71':fr>.1?'#ffb020':'#e5483b');go.textContent=gaar?'Pause':ms<total&&ms>0?'Fortsett':'Start';
+   if(gaar&&ms<=0){gaar=false;igjen=0;go.textContent='Start';c.el.classList.add('flash');setTimeout(()=>c.el.classList.remove('flash'),3200);if(d.lyd)lyd(3)}};
+  const startstopp=()=>{if(gaar){igjen=slutt-Date.now();gaar=false}else{if(igjen<=0)igjen=total;slutt=Date.now()+igjen;gaar=true;AC&&AC.resume()}vis()};
+  go.onclick=startstopp;tid.onclick=startstopp;
+  $('.nu',b).onclick=()=>{gaar=false;igjen=total;vis()};
+  $('.p1',b).onclick=()=>{if(gaar)slutt+=60e3;else igjen+=60e3;total=Math.max(total,gaar?slutt-Date.now():igjen);vis()};
+  b.querySelectorAll('.pr').forEach(x=>x.onclick=()=>{gaar=false;total=igjen=x.dataset.m*60e3;d.min=+x.dataset.m;c.save();vis()});
+  vis();return{tick:vis}}},
+
+dagertil:{navn:'Dager til',bes:'Teller ned dager til ferie, tur eller bursdag',w:.22,h:.3,
+ data:()=>{const n=new Date();let y=n.getFullYear();if(n>new Date(y,11,19))y++;return{navn:'juleferien',dato:y+'-12-19',netter:false}},
+ opts:[{k:'navn',l:'Hva gleder dere dere til?',t:'text'},{k:'dato',l:'Dato',t:'date'},{k:'netter',l:'Skriv «netter å sove» i stedet for «dager»',t:'check'}],
+ render(b,d){let sist='';
+  const tegn=()=>{const n=new Date();sist=n.toDateString();const [y,m,dd]=(d.dato||'').split('-').map(Number);if(!y){b.innerHTML='<div class="fill center muted">Velg en dato i innstillingene</div>';return}
+   const diff=Math.round((new Date(y,m-1,dd)-new Date(n.getFullYear(),n.getMonth(),n.getDate()))/864e5);
+   b.innerHTML=`<div class="fill center dt">${diff>0?`<div class="tall">${diff}</div><div class="tx">${d.netter?(diff==1?'natt å sove':'netter å sove'):(diff==1?'dag':'dager')} til ${esc(d.navn)}</div>`:diff==0?`<div class="tx" style="font-size:min(16cqh,10cqw)">I dag er dagen!</div><div class="sm">${esc(stor(d.navn||''))}</div>`:`<div class="tx">${esc(stor(d.navn||''))} var for ${-diff} ${diff==-1?'dag':'dager'} siden</div>`}<div class="sm">${dd}. ${MND[m-1]}</div></div>`};
+  tegn();return{tick(){if(new Date().toDateString()!=sist)tegn()}}}},
+
+desibel:{navn:'Lydmåler',bes:'Desibelmåler med fjes som viser lydnivået',w:.26,h:.36,
+ data:()=>({grense:65,juster:0}),
+ opts:[{k:'grense',l:'Grense (ca. dB) – over dette blir fjeset surt',t:'number'},{k:'juster',l:'Justering av måleren (−20 til 20). Øk hvis tallene virker for lave.',t:'number'}],
+ render(b,d,c){let strm,ctx,raf,niv=40,over=0,ganger=0,varOver=false;
+  b.innerHTML=`<div class="fill center" style="gap:10px"><p style="margin:0">Lydmåleren bruker mikrofonen på maskinen.</p><button class="btn pri start">Start lydmåleren</button><p class="muted" style="font-size:13px;margin:0">Nettleseren spør om lov første gang.</p></div>`;
+  const start=async()=>{try{strm=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});}catch(e){b.innerHTML=`<div class="fill center"><p>Fikk ikke tilgang til mikrofonen.</p><p class="muted" style="font-size:14px">Sjekk at nettleseren har lov til å bruke mikrofonen (ikonet i adressefeltet), og at fila er åpnet i Chrome eller Edge.</p><button class="btn pri start">Prøv igjen</button></div>`;$('.start',b).onclick=start;return}
+   ctx=new(window.AudioContext||window.webkitAudioContext)();const src=ctx.createMediaStreamSource(strm),an=ctx.createAnalyser();an.fftSize=2048;src.connect(an);const buf=new Float32Array(an.fftSize);
+   b.innerHTML=`<div class="db"><div class="top"><svg class="fjes" viewBox="0 0 100 100"><circle class="fc" cx="50" cy="50" r="46"/><circle cx="35" cy="40" r="6" fill="#1d2433"/><circle cx="65" cy="40" r="6" fill="#1d2433"/><path class="munn" fill="none" stroke="#1d2433" stroke-width="6" stroke-linecap="round"/></svg><div class="maaler"><div class="niv"></div><div class="gr"></div></div><div class="info"><div class="status"></div><div class="tall"></div></div></div><div class="bunn"><span>Grense</span><input type="range" min="40" max="95" value="${d.grense}"><span class="ant muted"></span><button class="btn sm nul">Nullstill</button></div></div>`;
+   const fc=$('.fc',b),mu=$('.munn',b),nv=$('.niv',b),gr=$('.gr',b),st=$('.status',b),tl=$('.tall',b),rg=$('input',b),ant=$('.ant',b);
+   const pos=v=>clamp((v-30)/(100-30),0,1)*100;
+   const setGr=()=>{gr.style.bottom=pos(d.grense)+'%'};setGr();
+   rg.oninput=()=>{d.grense=+rg.value;setGr();c.save()};
+   $('.nul',b).onclick=()=>{ganger=0;ant.textContent=''};
+   let t0=performance.now();
+   const loop=t=>{an.getFloatTimeDomainData(buf);let s=0;for(const x of buf)s+=x*x;const rms=Math.sqrt(s/buf.length);const db=clamp(20*Math.log10(rms+1e-9)+94+(+d.juster||0),30,100);niv+=(db-niv)*(db>niv?.25:.06);
+    const g=+d.grense,z=niv>=g?2:niv>=g-8?1:0,col=['#2fbf71','#ffb020','#e5483b'][z];
+    nv.style.height=pos(niv)+'%';nv.style.background=col;fc.setAttribute('fill',['#9be7b8','#ffe08a','#ff9c8f'][z]);
+    mu.setAttribute('d',z==0?'M30 62 Q50 80 70 62':z==1?'M32 68 L68 68':'M30 74 Q50 56 70 74');
+    st.textContent=['Fint lydnivå','Litt høyt nå','For høyt!'][z];tl.textContent='ca. '+Math.round(niv)+' dB';
+    const dt=t-t0;t0=t;if(z==2){over+=dt;if(over>1200&&!varOver){varOver=true;ganger++;ant.textContent=ganger+' '+(ganger==1?'gang':'ganger')+' over'}}else{over=0;if(niv<g-3)varOver=false}
+    c.el.classList.toggle('alarm',varOver);raf=requestAnimationFrame(loop)};
+   raf=requestAnimationFrame(loop)};
+  $('.start',b).onclick=start;
+  return{destroy(){cancelAnimationFrame(raf);strm&&strm.getTracks().forEach(t=>t.stop());ctx&&ctx.close();c.el.classList.remove('alarm')}}}},
+
+vaer:{navn:'Været',bes:'Værmelding og klestips for i dag',w:.24,h:.4,
+ data:()=>({sted:'Oslo'}),
+ opts:[{k:'sted',l:'Sted (by eller tettsted)',t:'text'}],
+ onSave(d,old){if(d.sted!=old.sted){delete d.lat;delete d.lon;delete d.stedsnavn}},
+ render(b,d,c){let neste=0;
+  const feil=m=>{b.innerHTML=`<div class="fill center"><p>${esc(m)}</p><button class="btn sm pr">Prøv igjen</button></div>`;$('.pr',b).onclick=hent;neste=Date.now()+5*60e3};
+  async function hent(){neste=Date.now()+30*60e3;try{
+   if(!d.lat){const r=await fetch('https://geocoding-api.open-meteo.com/v1/search?count=1&language=no&name='+encodeURIComponent(d.sted||'Oslo'));const j=await r.json();if(!j.results||!j.results.length)return feil('Fant ikke stedet «'+d.sted+'». Prøv et annet navn i innstillingene.');const p=j.results[0];d.lat=p.latitude;d.lon=p.longitude;d.stedsnavn=p.name;c.save()}
+   const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${d.lat}&longitude=${d.lon}&current=temperature_2m,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min&wind_speed_unit=ms&timezone=auto&forecast_days=4`);const j=await r.json();
+   const cu=j.current,da=j.daily,t=Math.round(cu.temperature_2m),k=cu.weather_code;
+   b.innerHTML=`<div class="vr"><div class="naa">${ikon(k)}<div><div class="temp">${t}°</div><div class="bes">${WMO[k]||''}</div><div class="sted">${esc(d.stedsnavn||d.sted)} · vind ${Math.round(cu.wind_speed_10m)} m/s</div></div></div><div class="klaer"><b>Ta på:</b> ${klaer(t,k)}</div><div class="dager">${[1,2,3].map(i=>{const dt=new Date(da.time[i]+'T12:00');return`<div>${stor(DK[dt.getDay()])}${ikon(da.weather_code[i])}${Math.round(da.temperature_2m_max[i])}° / ${Math.round(da.temperature_2m_min[i])}°</div>`}).join('')}</div></div>`;
+  }catch(e){feil('Fikk ikke hentet været. Sjekk at maskinen er koblet til nettet.')}}
+  b.innerHTML='<div class="fill center muted">Henter været …</div>';hent();
+  return{tick(){if(Date.now()>neste)hent()}}}},
+
+funfact:{navn:'Dagens funfact',bes:'Ny «visste du at» hver dag',w:.3,h:.26,
+ data:()=>({}),
+ render(b,d){let i=dagIAar(new Date())%FAKTA.length,dag=new Date().toDateString();
+  b.innerHTML=`<div class="ff"><div class="ov">Visste du at …</div><div class="fakta"></div><div class="row"><button class="btn sm ny">En til</button></div></div>`;
+  const f=$('.fakta',b);const vis=()=>{f.textContent=FAKTA[i];fit(f,72)};
+  $('.ny',b).onclick=()=>{let j;do j=Math.random()*FAKTA.length|0;while(j==i);i=j;vis()};
+  const ro=new ResizeObserver(()=>fit(f,72));ro.observe(f);vis();
+  return{tick(){if(new Date().toDateString()!=dag){dag=new Date().toDateString();i=dagIAar(new Date())%FAKTA.length;vis()}},destroy(){ro.disconnect()}}}},
+
+dagsplan:{navn:'Dagsplan',bes:'Dagens økter – det som skjer nå lyser opp',w:.3,h:.55,
+ data:()=>({plan:'08:30 Morgensamling\n09:00 Norsk\n09:45 Friminutt\n10:00 Matematikk\n11:00 Lunsj\n11:30 Friminutt\n12:00 Naturfag\n13:00 Kunst og håndverk\n14:00 Hjem'}),
+ opts:[{k:'plan',l:'Én økt per linje. Start med klokkeslett, f.eks. «10:00 Matematikk» eller «10:00-10:45 Matte».',t:'textarea'}],
+ render(b,d){
+  const it=(d.plan||'').split('\n').map(s=>s.trim()).filter(Boolean).map(s=>{const m=s.match(/^(\d{1,2})[:.](\d{2})(?:\s*[-–]\s*(\d{1,2})[:.](\d{2}))?\s*(.*)$/);return m?{k:pad(m[1])+':'+m[2],s:+m[1]*60+ +m[2],e:m[3]?+m[3]*60+ +m[4]:null,a:m[5]}:{k:'',s:null,e:null,a:s}});
+  let sist=-1;
+  const tegn=()=>{const n=new Date(),nm=n.getHours()*60+n.getMinutes();if(nm==sist)return;sist=nm;
+   if(!it.length){b.innerHTML='<div class="dp"><div class="tom">Legg inn dagsplanen med tannhjulet oppe til høyre.</div></div>';return}
+   let naa=-1;it.forEach((x,i)=>{if(x.s!=null&&x.s<=nm){const nx=it.slice(i+1).find(y=>y.s!=null);const slutt=x.e??(nx?nx.s:x.s+60);if(nm<slutt)naa=i}});
+   b.innerHTML=`<div class="dp" style="--n:${Math.max(it.length,4)}">${it.map((x,i)=>{const ferdig=x.s!=null&&i!=naa&&(x.e??(it.slice(i+1).find(y=>y.s!=null)||{s:1e9}).s)<=nm;return`<div class="it ${i==naa?'naa':ferdig?'ferdig':''}"><span class="k">${x.k}</span><span class="a">${esc(x.a)}</span></div>`}).join('')}</div>`};
+  tegn();return{tick:tegn}}},
+
+avstemning:{navn:'Avstemning',bes:'Klikk for å gi stemmer – stolper viser resultatet',w:.3,h:.42,
+ data:()=>({sporsmal:'Hva skal vi leke i gymmen?',valg:'Stiv heks\nKongeball\nHinderløype',stemmer:{},skjul:false}),
+ opts:[{k:'sporsmal',l:'Spørsmål',t:'text'},{k:'valg',l:'Svaralternativer, ett per linje',t:'textarea'}],
+ onSave(d,old){if(d.valg!=old.valg)d.stemmer={}},
+ render(b,d,c){
+  const tegn=()=>{const v=(d.valg||'').split('\n').map(s=>s.trim()).filter(Boolean),st=d.stemmer||(d.stemmer={}),sum=v.reduce((a,_,i)=>a+(st[i]||0),0),mx=Math.max(1,...v.map((_,i)=>st[i]||0));
+   b.innerHTML=`<div class="av"><div class="sp">${esc(d.sporsmal)}</div><div class="valg" style="--n:${Math.max(v.length,3)}">${v.map((x,i)=>`<div class="v"><button class="vb" data-i="${i}"><i style="width:${d.skjul?0:(st[i]||0)/mx*100}%;background:${PAL[i%PAL.length]}"></i><span>${esc(x)}</span><b>${d.skjul?'':st[i]||0}</b></button><button class="m" data-i="${i}" aria-label="Fjern en stemme">−</button></div>`).join('')}</div><div class="bunn"><span class="muted">${sum} ${sum==1?'stemme':'stemmer'}</span><button class="btn sm sk">${d.skjul?'Vis resultat':'Skjul resultat'}</button><button class="btn sm nu">Nullstill</button></div></div>`;
+   b.querySelectorAll('.vb').forEach(x=>x.onclick=()=>{st[x.dataset.i]=(st[x.dataset.i]||0)+1;c.save();tegn()});
+   b.querySelectorAll('.m').forEach(x=>x.onclick=()=>{st[x.dataset.i]=Math.max(0,(st[x.dataset.i]||0)-1);c.save();tegn()});
+   $('.sk',b).onclick=()=>{d.skjul=!d.skjul;c.save();tegn()};$('.nu',b).onclick=()=>{d.stemmer={};c.save();tegn()}};
+  tegn()}},
+
+elevsvar:{navn:'Elevsvar',bes:'Samle svar som lapper eller ordsky',w:.34,h:.5,
+ data:()=>({sporsmal:'Hva lærte du i dag?',svar:[],sky:false}),
+ opts:[{k:'sporsmal',l:'Spørsmål eller oppgave',t:'text'}],
+ render(b,d,c){const LF=['#fff3a8','#ffd6e0','#c9f0d9','#cfe6ff','#ffe0bd','#e5d9ff'];
+  const STOPP=new Set('og i på er det en et ei at som til av med for har jeg du vi de den ikke om så var kan man meg seg han hun dem fra blir ble skal vil når hva hvor fordi eller men også mye noe der her alle litt jo bare meget'.split(' '));
+  const tegn=()=>{const sv=d.svar||(d.svar=[]);let innh;
+   if(d.sky){const tell={};sv.forEach(s=>s.t.toLowerCase().replace(/[^\p{L}\p{N}\s-]/gu,' ').split(/\s+/).filter(w=>w.length>1&&!STOPP.has(w)).forEach(w=>tell[w]=(tell[w]||0)+1));const ord=Object.entries(tell).sort((a,b)=>b[1]-a[1]).slice(0,40),mx=ord.length?ord[0][1]:1;
+    innh=`<div class="sky">${ord.length?stokk(ord).map(([w,n],i)=>`<span style="font-size:${(1+3*(n-1)/Math.max(1,mx-1||1))}em;color:${PAL[i%PAL.length]}">${esc(w)}</span>`).join(''):'<span class="muted">Ingen svar ennå</span>'}</div>`}
+   else innh=`<div class="lapper">${sv.length?sv.map((s,i)=>`<div class="lapp" style="background:${s.c}">${esc(s.t)}<button data-i="${i}" aria-label="Fjern">×</button></div>`).join(''):'<span class="muted" style="margin:auto">Skriv inn svarene nedenfor – de dukker opp som lapper.</span>'}</div>`;
+   b.innerHTML=`<div class="es"><div class="sp">${esc(d.sporsmal)}</div>${innh}<div class="ny"><input class="inp" placeholder="Skriv et svar og trykk Enter" maxlength="120"><button type="button" class="btn pri lt">Legg til</button></div><div class="bunn"><span class="muted" style="flex:1">${sv.length} svar</span><button type="button" class="btn sm sky-b">${d.sky?'Vis lapper':'Vis som ordsky'}</button><button type="button" class="btn sm bl">Bland</button><button type="button" class="btn sm tm">Tøm</button></div></div>`;
+   const sky=$('.sky',b);if(sky){const sp=sky.querySelectorAll('span');let f=48;const tilpass=()=>{sky.style.fontSize=f+'px';if((sky.scrollHeight>sky.clientHeight+2||sky.scrollWidth>sky.clientWidth+2)&&f>8){f-=2;tilpass()}};tilpass()}
+   const inp=$('input',b);
+   const leggTil=()=>{const t=inp.value.trim();if(!t)return;sv.push({t,c:LF[sv.length%LF.length]});c.save();tegn();$('input',b).focus()};$('.lt',b).onclick=leggTil;inp.onkeydown=e=>{if(e.key=='Enter'){e.preventDefault();leggTil()}};
+   b.querySelectorAll('.lapp button').forEach(x=>x.onclick=()=>{sv.splice(+x.dataset.i,1);c.save();tegn()});
+   $('.sky-b',b).onclick=()=>{d.sky=!d.sky;c.save();tegn()};
+   $('.bl',b).onclick=()=>{d.svar=stokk(sv);c.save();tegn()};
+   $('.tm',b).onclick=()=>sporr('Vil du fjerne alle svarene?',()=>{d.svar=[];c.save();tegn()})};
+  tegn()}},
+
+trafikklys:{navn:'Trafikklys',bes:'Vis hvilket lydnivå som gjelder nå',w:.18,h:.42,
+ data:()=>({aktiv:0,r:'Stille arbeid',g:'Hviskestemme',gr:'Snakk sammen'}),
+ opts:[{k:'r',l:'Tekst for rødt',t:'text'},{k:'g',l:'Tekst for gult',t:'text'},{k:'gr',l:'Tekst for grønt',t:'text'}],
+ render(b,d,c){const F=['#e5483b','#ffb020','#22b35e'];
+  const tegn=()=>{const tx=[d.r,d.g,d.gr];b.innerHTML=`<div class="tl"><div class="hus">${F.map((f,i)=>`<button class="lys" data-i="${i}" aria-label="${esc(tx[i])}" style="${d.aktiv==i?`background:${f};box-shadow:0 0 30px ${f},inset 0 -6px 0 rgba(0,0,0,.18)`:''}"></button>`).join('')}</div><div class="lab" style="color:${d.aktiv>=0?F[d.aktiv]:'var(--muted)'}">${d.aktiv>=0?esc(tx[d.aktiv]):''}</div></div>`;
+   b.querySelectorAll('.lys').forEach(x=>x.onclick=()=>{d.aktiv=d.aktiv==+x.dataset.i?-1:+x.dataset.i;c.save();tegn()})};
+  tegn()}},
+
+terninger:{navn:'Terninger',bes:'1–6 terninger med kast og sum',w:.26,h:.34,
+ data:()=>({antall:2,verdier:[3,5],sum:true}),
+ opts:[{k:'sum',l:'Vis summen',t:'check'}],
+ render(b,d,c){const P={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
+  const tegn=(rull)=>{const n=d.antall,v=d.verdier;while(v.length<n)v.push(1+Math.random()*6|0);v.length=n;const cols=n<=3?n:Math.ceil(n/2),rows=n<=3?1:2;
+   b.innerHTML=`<div class="tn"><div class="rad" style="--c:${cols};--r:${rows}">${v.map(x=>`<button class="t${rull?' rull':''}" aria-label="Terning som viser ${x}"><svg viewBox="0 0 100 100">${P[x].map(i=>`<circle cx="${18+(i%3)*32}" cy="${18+Math.floor(i/3)*32}" r="12" fill="#1d2433"/>`).join('')}</svg></button>`).join('')}</div><div class="ctl"><button class="btn sm mi" aria-label="Færre terninger">−</button><span>${n}</span><button class="btn sm pl" aria-label="Flere terninger">+</button><button class="btn pri ka">Kast</button>${d.sum&&n>1&&!rull?`<span class="sum">Sum: ${v.reduce((a,x)=>a+x,0)}</span>`:''}</div></div>`;
+   $('.ka',b).onclick=kast;b.querySelectorAll('.t').forEach(t=>t.onclick=kast);
+   $('.mi',b).onclick=()=>{d.antall=Math.max(1,n-1);c.save();tegn()};$('.pl',b).onclick=()=>{d.antall=Math.min(6,n+1);c.save();tegn()}};
+  let k=0;const kast=()=>{let i=0;clearInterval(k);k=setInterval(()=>{d.verdier=d.verdier.map(()=>1+Math.random()*6|0);i++;if(i>8){clearInterval(k);c.save();tegn(false)}else tegn(true)},70)};
+  tegn();return{destroy(){clearInterval(k)}}}},
+
+tekst:{navn:'Tekst',bes:'Fri tekst – skriv rett på kortet',w:.3,h:.22,
+ data:()=>({tekst:'God morgen, alle sammen!',just:'center',farge:'',naken:false}),
+ opts:[{k:'just',l:'Justering',t:'select',o:[['center','Midtstilt'],['left','Venstre'],['right','Høyre']]},{k:'farge',l:'Tekstfarge',t:'select',o:[['','Standard'],['#ff6b4a','Korall'],['#2b8cff','Blå'],['#22b35e','Grønn'],['#a066ff','Lilla'],['#ffffff','Hvit'],['#1d2433','Svart']]},{k:'naken',l:'Uten kort – teksten står rett på bakgrunnen',t:'check'}],
+ render(b,d,c){c.el.classList.toggle('naken',!!d.naken);
+  b.innerHTML=`<div class="tx-el" contenteditable="true" spellcheck="false" style="text-align:${d.just};${d.farge?'color:'+d.farge:''}"></div>`;
+  const e=$('.tx-el',b);e.innerText=d.tekst;e.style.alignItems=d.just=='center'?'center':d.just=='right'?'flex-end':'flex-start';
+  e.oninput=()=>{d.tekst=e.innerText;c.save();fit(e,260)};const ro=new ResizeObserver(()=>fit(e,260));ro.observe(b);fit(e,260);
+  return{destroy(){ro.disconnect();c.el.classList.remove('naken')}}}},
+
+navnetrekker:{navn:'Navnetrekker',bes:'Trekker et tilfeldig navn fra klasselista',w:.26,h:.3,
+ data:()=>({fjern:true,trukket:[]}),
+ opts:[{k:'fjern',l:'Ikke trekk samme navn igjen før alle har vært',t:'check'}],
+ render(b,d,c){let k=0;
+  const tegn=(navn)=>{const alle=klasse(),igjen=d.fjern?alle.filter(n=>!d.trukket.includes(n)):alle;
+   if(!alle.length){b.innerHTML=`<div class="fill center" style="gap:10px"><p style="margin:0">Legg inn klasselista først.</p><button class="btn pri kl">Åpne klasselista</button></div>`;$('.kl',b).onclick=()=>aapne('klasse');return}
+   b.innerHTML=`<div class="fill nt"><div class="navn">${navn?esc(navn):'<span class="muted" style="font-size:.5em">Hvem blir det?</span>'}</div><div class="ctl"><button class="btn pri tr">Trekk et navn</button>${d.fjern?`<span class="muted">${igjen.length} av ${alle.length} igjen</span><button class="btn sm ny">Start på nytt</button>`:''}</div></div>`;
+   $('.tr',b).onclick=trekk;const ny=$('.ny',b);if(ny)ny.onclick=()=>{d.trukket=[];c.save();tegn()}};
+  const trekk=()=>{const alle=klasse();let igjen=d.fjern?alle.filter(n=>!d.trukket.includes(n)):alle;if(!igjen.length){d.trukket=[];igjen=alle}
+   const valgt=igjen[Math.random()*igjen.length|0];let i=0,steg=[];for(let t=0,v=40;t<1500;t+=v,v*=1.12)steg.push(t);clearTimeout(k);
+   const nv=$('.navn',b),tr=$('.tr',b);tr.disabled=true;
+   const neste=()=>{if(i<steg.length-1){nv.textContent=alle[Math.random()*alle.length|0];nv.classList.remove('ferdig');k=setTimeout(neste,steg[i+1]-steg[i]);i++}else{if(d.fjern)d.trukket.push(valgt);c.save();tegn(valgt);const n2=$('.navn',b);n2.classList.add('ferdig')}};neste()};
+  tegn();return{destroy(){clearTimeout(k)}}}},
+
+grupper:{navn:'Gruppelager',bes:'Deler klasselista i tilfeldige grupper',w:.4,h:.45,
+ data:()=>({modus:'str',tall:4,grupper:[]}),
+ render(b,d,c){
+  const tegn=()=>{const alle=klasse();
+   if(!alle.length){b.innerHTML=`<div class="fill center" style="gap:10px"><p style="margin:0">Legg inn klasselista først.</p><button class="btn pri kl">Åpne klasselista</button></div>`;$('.kl',b).onclick=()=>aapne('klasse');return}
+   b.innerHTML=`<div class="fill gr"><div class="ctl"><select class="mo"><option value="str"${d.modus=='str'?' selected':''}>Elever per gruppe</option><option value="ant"${d.modus=='ant'?' selected':''}>Antall grupper</option></select><input type="number" min="1" max="30" class="gt" value="${d.tall}"><button class="btn pri lag">Lag grupper</button><span class="muted">${alle.length} elever</span></div><div class="gg">${(d.grupper||[]).map((g,i)=>`<div class="g"><b>Gruppe ${i+1}</b>${g.map(esc).join('<br>')}</div>`).join('')}</div></div>`;
+   $('.mo',b).onchange=e=>{d.modus=e.target.value;c.save()};$('.gt',b).onchange=e=>{d.tall=clamp(+e.target.value||1,1,30);c.save()};
+   $('.lag',b).onclick=()=>{const s=stokk(alle),k=d.modus=='ant'?clamp(d.tall,1,s.length):Math.max(1,Math.round(s.length/Math.max(1,d.tall)));const g=Array.from({length:k},()=>[]);s.forEach((n,i)=>g[i%k].push(n));d.grupper=g;c.save();tegn()}};
+  tegn()}},
+
+klassepoeng:{navn:'Klassepoeng',bes:'Belønningskrukke som fylles mot et mål',w:.26,h:.4,
+ data:()=>({poeng:7,mal:20,belonning:'Filmstund'}),
+ opts:[{k:'mal',l:'Mål (antall kuler)',t:'number'},{k:'belonning',l:'Hva får klassen når krukka er full?',t:'text'}],
+ render(b,d,c){
+  const tegn=(fest)=>{const mal=clamp(+d.mal||20,1,200),p=clamp(d.poeng,0,mal);const X=22,Y=48,WI=106,HI=142;const cols=Math.max(1,Math.ceil(Math.sqrt(mal*WI/HI))),rows=Math.ceil(mal/cols),r=Math.min(WI/cols,HI/rows)/2*.92;let k='';
+   for(let i=0;i<p;i++){const ro=Math.floor(i/cols),co=i%cols;k+=`<circle cx="${X+r+co*(WI/cols)+(ro%2?r*.3:0)}" cy="${Y+HI-r-ro*(HI/rows)}" r="${r}" fill="${PAL[i%PAL.length]}" stroke="rgba(0,0,0,.15)"/>`}
+   b.innerHTML=`<div class="kp"><svg viewBox="0 0 150 200"><rect x="30" y="18" width="90" height="18" rx="6" fill="#c98b4a"/><path d="M36 36h78v6c12 4 18 12 18 24v112c0 9-7 16-16 16H34c-9 0-16-7-16-16V66c0-12 6-20 18-24z" fill="rgba(200,230,255,.35)" stroke="var(--ink)" stroke-width="3"/>${k}<path d="M30 70v100" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".6"/></svg><div class="info"><div class="tall">${p} / ${mal}</div><div class="bel">${p>=mal?'Dere klarte det! ':'Mål: '}${esc(d.belonning)}</div><div class="ctl"><button class="btn pri pl">+1</button><button class="btn mi">−1</button><button class="btn sm nu">Tøm</button></div></div></div>`;
+   $('.pl',b).onclick=()=>{if(d.poeng>=mal)return;d.poeng++;c.save();tegn(d.poeng>=mal)};$('.mi',b).onclick=()=>{d.poeng=Math.max(0,d.poeng-1);c.save();tegn()};$('.nu',b).onclick=()=>sporr('Vil du tømme krukka?',()=>{d.poeng=0;c.save();tegn()});
+   if(fest){konfetti();lyd(1)}};
+  tegn()}},
+
+tegneflate:{navn:'Tegneflate',bes:'Egen flate å tegne på – hvit, rutet, linjert eller krittavle',w:.4,h:.55,
+ data:()=>({bakgrunn:'hvit',strekker:[]}),
+ opts:[{k:'bakgrunn',l:'Bakgrunn',t:'select',o:[['hvit','Hvitt ark'],['ruter','Rutet'],['linjer','Linjert'],['prikker','Prikkark'],['kritt','Krittavle'],['svart','Svart tavle']]}],
+ render(b,d,c){const mork=d.bakgrunn=='kritt'||d.bakgrunn=='svart';
+  const FA=mork?['#ffffff','#ffc531','#ff8a8a','#7cd992','#8fc8ff']:['#1d2433','#e5483b','#2b8cff','#22b35e','#ffc531','#a066ff'];
+  const v={t:'penn',c:FA[0],w:STR[1]};
+  b.innerHTML=`<div class="tf"><div class="flate ${d.bakgrunn}"><canvas></canvas></div><div class="bar">${FA.map(f=>`<button class="fa" data-c="${f}" aria-label="Farge" style="background:${f}"></button>`).join('')}<span class="sk"></span>${['penn','marker','visk'].map(t=>`<button class="vt" data-t="${t}" aria-label="${{penn:'Penn',marker:'Markør',visk:'Viskelær'}[t]}">${IK[t]}</button>`).join('')}<button class="sz" aria-label="Strektykkelse"></button><span class="sk"></span><button class="an" aria-label="Angre">${IK.angre}</button><button class="tm" aria-label="Tøm">${IK.tom}</button></div></div>`;
+  const tg=lagTegner($('canvas',b),()=>d.strekker||(d.strekker=[]),()=>v,c.save);
+  const oppd=()=>{b.querySelectorAll('.fa').forEach(x=>x.classList.toggle('on',x.dataset.c==v.c&&v.t!='visk'));b.querySelectorAll('.vt').forEach(x=>x.classList.toggle('on',x.dataset.t==v.t));const z=6+STR.indexOf(v.w)*5;$('.sz',b).innerHTML=`<span style="width:${z}px;height:${z}px;border-radius:50%;background:var(--ink)"></span>`};
+  b.querySelectorAll('.fa').forEach(x=>x.onclick=()=>{v.c=x.dataset.c;if(v.t=='visk')v.t='penn';oppd()});
+  b.querySelectorAll('.vt').forEach(x=>x.onclick=()=>{v.t=x.dataset.t;if(v.t=='marker'&&(v.c=='#1d2433'||v.c=='#ffffff'))v.c='#ffc531';oppd()});
+  $('.sz',b).onclick=()=>{v.w=STR[(STR.indexOf(v.w)+1)%STR.length];oppd()};
+  $('.an',b).onclick=()=>tg.angre();$('.tm',b).onclick=()=>sporr('Vil du viske ut alt på tegneflaten?',()=>tg.tom());
+  oppd();return{destroy(){tg.stopp()}}}},
+
+pust:{navn:'Pusteøvelse',bes:'Rolig pust med boble som vokser og krymper',w:.22,h:.4,
+ data:()=>({inn:4,hold:2,ut:5}),
+ opts:[{k:'inn',l:'Pust inn (sekunder)',t:'number'},{k:'hold',l:'Hold pusten (sekunder, 0 = hopp over)',t:'number'},{k:'ut',l:'Pust ut (sekunder)',t:'number'}],
+ render(b,d){let k=0,gaar=false;
+  b.innerHTML=`<div class="pu"><div class="sirkel"><div class="bobl"></div><div class="ord">Klar?</div></div><button class="btn pri st">Start</button></div>`;
+  const bo=$('.bobl',b),ord=$('.ord',b),st=$('.st',b);
+  const fase=(i)=>{const F=[['Pust inn',+d.inn||4,1],['Hold',+d.hold||0,1],['Pust ut',+d.ut||4,.4]].filter(f=>f[1]>0);const f=F[i%F.length];ord.textContent=f[0];bo.style.transitionDuration=f[1]+'s';bo.style.transform=`scale(${f[2]})`;k=setTimeout(()=>fase(i+1),f[1]*1000)};
+  st.onclick=()=>{gaar=!gaar;clearTimeout(k);if(gaar){st.textContent='Stopp';fase(0)}else{st.textContent='Start';ord.textContent='Klar?';bo.style.transitionDuration='1s';bo.style.transform='scale(.4)'}};
+  return{destroy(){clearTimeout(k)}}}}
+};
+
+/* ---------- tilstand ---------- */
+const PRESETS={himmel:['Himmel','linear-gradient(160deg,#7fc8ff 0%,#bfe6ff 55%,#fff3d6 100%)'],solnedgang:['Solnedgang','linear-gradient(160deg,#ff8a5c 0%,#ffb36b 45%,#ffe0a3 100%)'],hav:['Hav','linear-gradient(170deg,#0b5ea8 0%,#1aa0c8 55%,#9fe6e0 100%)'],nordlys:['Nordlys','radial-gradient(ellipse at 30% 0%,#3ee6a8 0%,transparent 55%),radial-gradient(ellipse at 80% 10%,#7b5cff 0%,transparent 50%),linear-gradient(#0c1530,#1b2a55)'],skog:['Skog','linear-gradient(165deg,#3d8b5a 0%,#7cc47f 60%,#e8f5c8 100%)'],kritt:['Krittavle','radial-gradient(ellipse at 50% 40%,#3b5e4b,#24392e)'],papir:['Rutepapir','linear-gradient(rgba(43,140,255,.13) 1px,transparent 1px) 0 0/32px 32px,linear-gradient(90deg,rgba(43,140,255,.13) 1px,transparent 1px) 0 0/32px 32px,#fdfcf7'],godteri:['Godteri','linear-gradient(135deg,#ff9ecb 0%,#ffd36e 50%,#8fe3ff 100%)'],natt:['Natt','radial-gradient(circle at 80% 20%,#3a4a8a,transparent 40%),linear-gradient(#0d1226,#1b2347)'],lilla:['Lavendel','linear-gradient(160deg,#a78bfa 0%,#f0abfc 100%)']};
+function standard(){return{bg:{t:'preset',v:'himmel'},dim:0,blur:0,kort:'lys',klasse:'',widgets:[
+ {type:'klokke',x:.015,y:.025,w:.19,h:.36},{type:'kalender',x:.215,y:.025,w:.27,h:.36},{type:'vaer',x:.495,y:.025,w:.25,h:.36},{type:'trafikklys',x:.755,y:.025,w:.23,h:.36},
+ {type:'dagsplan',x:.015,y:.405,w:.3,h:.5},{type:'tekst',x:.325,y:.405,w:.36,h:.2},{type:'funfact',x:.325,y:.625,w:.36,h:.28},{type:'nedtelling',x:.695,y:.405,w:.29,h:.5}
+ ].map((w,i)=>({...w,id:'w'+i,z:i,data:W[w.type].data()}))}}
+let S;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!S||!Array.isArray(S.widgets))S=standard();
+let lagreT,lagerOk=true;try{localStorage.setItem(KEY+'-test','1');localStorage.removeItem(KEY+'-test')}catch(e){lagerOk=false}
+function save(){if(!lagerOk)return;clearTimeout(lagreT);lagreT=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('Klarte ikke å lagre – bakgrunnsbildet er for stort. Prøv et mindre bilde.')}},300)}
+if(!lagerOk)setTimeout(()=>toast('Denne visningen kan ikke huske endringer. Last ned fila og åpne den i Chrome eller Edge.'),800);
+let zTop=Math.max(0,...S.widgets.map(w=>w.z||0));
+
+/* ---------- montering ---------- */
+const inst={};
+function plasser(el,w){el.style.left=w.x*100+'%';el.style.top=w.y*100+'%';el.style.width=w.w*100+'%';el.style.height=w.h*100+'%';el.style.zIndex=w.z||0}
+function mount(w){const def=W[w.type];if(!def)return;w.data={...def.data(),...(w.data||{})};
+ const el=document.createElement('div');el.className='w';el.dataset.id=w.id;
+ el.innerHTML=`<div class="w-head"><span class="t">${esc(def.navn)}</span>${def.opts?`<button class="ib inst" title="Innstillinger" aria-label="Innstillinger">${GEAR}</button>`:''}<button class="ib fj" title="Fjern" aria-label="Fjern">${KRYSS}</button></div><div class="w-body"></div><div class="rs" title="Endre størrelse"></div>`;
+ plasser(el,w);board.appendChild(el);
+ const head=$('.w-head',el);head.addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;dra(e,w,el,'flytt')});
+ $('.rs',el).addEventListener('pointerdown',e=>dra(e,w,el,'str'));
+ el.addEventListener('pointerdown',()=>{if((w.z||0)<zTop){w.z=++zTop;el.style.zIndex=w.z;save()}},true);
+ const ib=$('.inst',el);if(ib)ib.onclick=()=>innstillinger(w);
+ $('.fj',el).onclick=()=>fjern(w);
+ inst[w.id]={el,w};tegnBody(w)}
+function tegnBody(w){const i=inst[w.id];if(!i)return;try{i.api?.destroy?.()}catch(e){}const body=$('.w-body',i.el);body.innerHTML='';
+ try{i.api=W[w.type].render(body,w.data,{el:i.el,save})||{}}catch(e){console.error(e);body.innerHTML='<div class="fill center muted">Noe gikk galt med dette kortet.</div>';i.api={}}}
+function unmount(id){const i=inst[id];if(!i)return;try{i.api?.destroy?.()}catch(e){}i.el.remove();delete inst[id]}
+function alle(){Object.keys(inst).forEach(unmount);S.widgets.forEach(mount)}
+setInterval(()=>{for(const i of Object.values(inst))try{i.api?.tick?.()}catch(e){}},250);
+
+function dra(e,w,el,modus){e.preventDefault();const B=board.getBoundingClientRect(),sx=e.clientX,sy=e.clientY,o={...w};
+ const mv=ev=>{const dx=(ev.clientX-sx)/B.width,dy=(ev.clientY-sy)/B.height;if(modus=='flytt'){w.x=clamp(o.x+dx,-w.w*.7,1-w.w*.3);w.y=clamp(o.y+dy,0,1-36/B.height)}else{w.w=clamp(o.w+dx,140/B.width,1.2);w.h=clamp(o.h+dy,110/B.height,1.2)}plasser(el,w)};
+ const up=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);save()};
+ addEventListener('pointermove',mv);addEventListener('pointerup',up)}
+
+let sistFjernet=null;
+function fjern(w){const i=S.widgets.indexOf(w);S.widgets.splice(i,1);unmount(w.id);save();sistFjernet=w;toast(W[w.type].navn+' er fjernet','Angre',()=>{if(!sistFjernet)return;S.widgets.push(sistFjernet);mount(sistFjernet);sistFjernet=null;save()})}
+function leggTil(type){const def=W[type];const n=S.widgets.length;const w={id:'w'+Date.now().toString(36),type,x:clamp(.5-def.w/2+(n%5)*.02,0,1-def.w),y:clamp(.3-def.h/2+(n%5)*.03,0,1-def.h),w:def.w,h:def.h,z:++zTop,data:def.data()};S.widgets.push(w);mount(w);save();lukk()}
+
+function innstillinger(w){const i=inst[w.id],def=W[w.type],body=$('.w-body',i.el);if($('.panel',i.el)){$('.panel',i.el).remove();return}
+ const f=document.createElement('div');f.className='panel';
+ f.innerHTML=def.opts.map(o=>{const v=w.data[o.k];if(o.t=='check')return`<label class="ck"><input type="checkbox" name="${o.k}"${v?' checked':''}>${esc(o.l)}</label>`;
+  if(o.t=='select')return`<label>${esc(o.l)}<select name="${o.k}">${o.o.map(([a,b])=>`<option value="${esc(a)}"${a==v?' selected':''}>${esc(b)}</option>`).join('')}</select></label>`;
+  if(o.t=='textarea')return`<label>${esc(o.l)}<textarea name="${o.k}">${esc(v)}</textarea></label>`;
+  return`<label>${esc(o.l)}<input type="${o.t}" name="${o.k}" value="${esc(v)}"></label>`}).join('')+'<div class="row"><button type="button" class="btn pri lagre">Lagre</button><button type="button" class="btn avb">Avbryt</button></div>';
+ i.el.querySelector('.w-body').after(f);f.style.top='36px';
+ $('.avb',f).onclick=()=>f.remove();
+ const lagre=()=>{const old={...w.data};def.opts.forEach(o=>{const el=f.querySelector(`[name="${o.k}"]`);w.data[o.k]=o.t=='check'?el.checked:o.t=='number'?(+el.value||0):el.value});def.onSave&&def.onSave(w.data,old);f.remove();tegnBody(w);save();toast(def.navn+' er oppdatert')};
+ $('.lagre',f).onclick=lagre;f.addEventListener('keydown',e=>{if(e.key=='Enter'&&e.target.tagName!='TEXTAREA'){e.preventDefault();lagre()}if(e.key=='Escape')f.remove()});
+ const forste=f.querySelector('input,select,textarea');forste&&forste.focus()}
+
+/* ---------- bakgrunn ---------- */
+function visBg(){const bg=$('#bg'),b=S.bg||{};bg.style.background='';
+ if(b.t=='preset')bg.style.background=(PRESETS[b.v]||PRESETS.himmel)[1];
+ else bg.style.background=`#1d2433 url("${String(b.v).replace(/"/g,'%22')}") center/cover no-repeat`;
+ document.documentElement.style.setProperty('--dim',S.dim||0);document.documentElement.style.setProperty('--blur',(S.blur||0)+'px');
+ document.body.classList.toggle('kort-mork',S.kort=='mork');document.body.classList.toggle('kort-glass',S.kort=='glass');
+ $('#swatches').querySelectorAll('button').forEach(x=>x.classList.toggle('on',b.t=='preset'&&b.v==x.dataset.v));
+ $('#kortstil').querySelectorAll('button').forEach(x=>x.classList.toggle('on',(S.kort||'lys')==x.dataset.v));
+ $('#dimr').value=S.dim||0;$('#blurr').value=S.blur||0}
+function settBg(b){S.bg=b;visBg();save()}
+$('#swatches').innerHTML=Object.entries(PRESETS).map(([k,[n,css]])=>`<button data-v="${k}" style="background:${css}"><span>${n}</span></button>`).join('');
+$('#swatches').onclick=e=>{const x=e.target.closest('button');if(x)settBg({t:'preset',v:x.dataset.v})};
+$('#kortstil').onclick=e=>{const x=e.target.closest('button');if(x){S.kort=x.dataset.v;visBg();save()}};
+$('#dimr').oninput=e=>{S.dim=+e.target.value;visBg();save()};
+$('#blurr').oninput=e=>{S.blur=+e.target.value;visBg();save()};
+function lesBilde(file){if(!file||!file.type.startsWith('image/'))return toast('Det der ser ikke ut som et bilde.');const r=new FileReader();r.onload=()=>{const img=new Image();img.onload=()=>{const s=Math.min(1,1920/Math.max(img.width,img.height)),cv=document.createElement('canvas');cv.width=img.width*s|0;cv.height=img.height*s|0;cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);settBg({t:'img',v:cv.toDataURL('image/jpeg',.85)});toast('Ny bakgrunn er på plass')};img.onerror=()=>toast('Klarte ikke å lese bildet.');img.src=r.result};r.readAsDataURL(file)}
+function brukUrl(u){u=(u||'').trim();if(!/^https?:\/\//i.test(u)&&!u.startsWith('data:image'))return toast('Lim inn en adresse som starter med https://');const t=new Image();t.onload=()=>{settBg({t:'url',v:u});toast('Ny bakgrunn er på plass')};t.onerror=()=>toast('Bildet kunne ikke lastes. Prøv «Kopier bildeadresse» på selve bildet.');t.src=u}
+$('#fil').onchange=e=>{lesBilde(e.target.files[0]);e.target.value=''};
+$('#brukurl').onclick=()=>brukUrl($('#url').value);
+$('#url').onkeydown=e=>{if(e.key=='Enter')brukUrl(e.target.value)};
+const skriver=t=>t&&(t.closest('input,textarea,[contenteditable="true"]'));
+document.addEventListener('paste',e=>{if(skriver(e.target))return;for(const it of e.clipboardData?.items||[]){if(it.type.startsWith('image/')){lesBilde(it.getAsFile());e.preventDefault();return}}const t=e.clipboardData?.getData('text');if(t&&/^https?:\/\/\S+$/i.test(t.trim()))brukUrl(t)});
+let dc=0;const dp=$('#drop');
+addEventListener('dragenter',e=>{if(skriver(e.target))return;dc++;dp.classList.add('vis')});
+addEventListener('dragleave',()=>{if(--dc<=0){dc=0;dp.classList.remove('vis')}});
+addEventListener('dragover',e=>e.preventDefault());
+addEventListener('drop',e=>{e.preventDefault();dc=0;dp.classList.remove('vis');const f=e.dataTransfer.files[0];if(f)return lesBilde(f);const html=e.dataTransfer.getData('text/html'),m=html&&html.match(/<img[^>]+src="([^"]+)"/i);const u=m?m[1].replace(/&amp;/g,'&'):(e.dataTransfer.getData('text/uri-list')||e.dataTransfer.getData('text/plain'));if(u)brukUrl(u.split('\n')[0])});
+
+/* ---------- dokk og ark ---------- */
+$('#addgrid').innerHTML=Object.entries(W).map(([k,d])=>`<button data-t="${k}"><b>${d.navn}</b><span>${d.bes}</span></button>`).join('');
+$('#addgrid').onclick=e=>{const x=e.target.closest('button');if(x)leggTil(x.dataset.t)};
+function lukk(){document.querySelectorAll('.sheet.open').forEach(s=>s.classList.remove('open'));document.querySelectorAll('#dock [data-sheet]').forEach(b=>b.classList.remove('on'))}
+function aapne(id){const s=$('#'+id),var_=s.classList.contains('open');lukk();if(var_)return;s.classList.add('open');$(`#dock [data-sheet="${id}"]`)?.classList.add('on');if(id=='klasse'){$('#klasseinp').value=S.klasse||'';tellKl()}if(document.body.classList.contains('dock-skjult'))document.body.classList.remove('dock-skjult')}
+document.querySelectorAll('#dock [data-sheet]').forEach(b=>b.onclick=()=>aapne(b.dataset.sheet));
+document.querySelectorAll('[data-lukk]').forEach(b=>b.onclick=lukk);
+board.addEventListener('pointerdown',e=>{if(e.target==board)lukk()});
+addEventListener('keydown',e=>{if(e.key=='Escape'){lukk();$('#modal').classList.remove('open')}});
+const tellKl=()=>{const n=$('#klasseinp').value.split('\n').filter(s=>s.trim()).length;$('#antall').textContent=n+' navn'};
+$('#klasseinp').oninput=tellKl;
+$('#lagreklasse').onclick=()=>{S.klasse=$('#klasseinp').value;save();S.widgets.filter(w=>w.type=='navnetrekker'||w.type=='grupper').forEach(tegnBody);toast('Klasselista er lagret');lukk()};
+function settLaas(){document.body.classList.toggle('locked',!!S.laast);$('#laas').textContent=S.laast?'Lås opp':'Lås tavla';$('#laas').classList.toggle('on',!!S.laast)}
+$('#laas').onclick=()=>{S.laast=!S.laast;settLaas();save();document.querySelectorAll('.panel').forEach(p=>p.remove())};
+$('#fs').onclick=()=>{try{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()}catch(e){toast('Fullskjerm er ikke tillatt her – prøv F11.')}};
+document.addEventListener('fullscreenchange',()=>{$('#fs').textContent=document.fullscreenElement?'Avslutt fullskjerm':'Fullskjerm'});
+$('#skjul').onclick=()=>{lukk();document.body.classList.add('dock-skjult')};
+$('#visdock').onclick=()=>document.body.classList.remove('dock-skjult');
+$('#eksport').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'}));a.download='klassetavla-oppsett.json';document.body.appendChild(a);a.click();a.remove()};
+$('#import').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{const n=JSON.parse(t);if(!Array.isArray(n.widgets))throw 0;S=n;zTop=Math.max(0,...S.widgets.map(w=>w.z||0));visBg();settLaas();alle();lag.bygg();tegnKnapp();save();lukk();toast('Oppsettet er lastet inn')}).catch(()=>toast('Fila er ikke et gyldig oppsett.'));e.target.value=''};
+$('#tomt').onclick=()=>sporr('Fjerne alle kortene fra tavla?',()=>{S.widgets=[];alle();save();lukk()});
+$('#standard').onclick=()=>sporr('Gå tilbake til standardoppsettet? Bakgrunn og kort tilbakestilles, men klasselista beholdes.',()=>{const k=S.klasse;S=standard();S.klasse=k;visBg();settLaas();alle();lag.bygg();tegnKnapp();save();lukk()});
+
+
+/* ---------- tegnelaget over hele tavla ---------- */
+const TF=['#1d2433','#ffffff','#e5483b','#ff8a1f','#ffc531','#22b35e','#2b8cff','#a066ff'];
+const TV={t:'penn',c:'#e5483b',w:STR[1]};
+const lag=lagTegner($('#tegnlag'),()=>S.tegning||(S.tegning=[]),()=>TV,()=>{save();tegnKnapp()});
+const tbar=$('#tegnbar');
+tbar.innerHTML=['penn','marker','visk'].map(t=>`<button class="tb vt" data-t="${t}" title="${{penn:'Penn',marker:'Markør',visk:'Viskelær'}[t]}" aria-label="${{penn:'Penn',marker:'Markør',visk:'Viskelær'}[t]}">${IK[t]}</button>`).join('')
+ +'<span class="skille"></span>'+TF.map(f=>`<button class="tb fa" data-c="${f}" aria-label="Farge"><span class="fp" style="background:${f}"></span></button>`).join('')
+ +'<span class="skille"></span>'+STR.map((w,i)=>`<button class="tb sz" data-w="${w}" aria-label="Strek ${['tynn','middels','tykk'][i]}"><span class="dot" style="width:${6+i*6}px;height:${6+i*6}px"></span></button>`).join('')
+ +`<span class="skille"></span><button class="tb an" title="Angre" aria-label="Angre">${IK.angre}</button><button class="tbt tm">Tøm</button><button class="tbt pri ferdig">Ferdig</button>`;
+function tegnOppd(){tbar.querySelectorAll('.vt').forEach(x=>x.classList.toggle('on',x.dataset.t==TV.t));tbar.querySelectorAll('.fa').forEach(x=>x.classList.toggle('on',x.dataset.c==TV.c&&TV.t!='visk'));tbar.querySelectorAll('.sz').forEach(x=>x.classList.toggle('on',+x.dataset.w==TV.w))}
+tbar.onclick=e=>{const x=e.target.closest('button');if(!x)return;
+ if(x.dataset.t){TV.t=x.dataset.t;if(TV.t=='marker'&&(TV.c=='#1d2433'||TV.c=='#ffffff'))TV.c='#ffc531'}else if(x.dataset.c){TV.c=x.dataset.c;if(TV.t=='visk')TV.t='penn'}else if(x.dataset.w)TV.w=+x.dataset.w;
+ else if(x.classList.contains('an'))lag.angre();else if(x.classList.contains('tm'))sporr('Vil du viske ut alt som er tegnet over tavla?',()=>lag.tom());else if(x.classList.contains('ferdig'))tegnmodus(false);
+ tegnOppd()};
+function tegnmodus(paa){lukk();document.body.classList.toggle("tegner",paa);if(paa){S.tegnSkjult=false;document.body.classList.remove('tegnskjult');save()}tegnKnapp()}
+function tegnKnapp(){const b=$('#tegnvis'),har=(S.tegning||[]).length>0;b.hidden=!har;b.textContent=S.tegnSkjult?'Vis tegning':'Skjul tegning';document.body.classList.toggle('tegnskjult',!!S.tegnSkjult)}
+$('#tegnknapp').onclick=()=>tegnmodus(true);
+$('#tegnvis').onclick=()=>{S.tegnSkjult=!S.tegnSkjult;save();tegnKnapp()};
+addEventListener('keydown',e=>{if(e.key=='Escape'&&document.body.classList.contains('tegner'))tegnmodus(false)});
+tegnOppd();
+visBg();settLaas();alle();tegnKnapp();
+}
+</script>
+</body>
+</html>
